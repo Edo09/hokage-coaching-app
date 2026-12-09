@@ -286,7 +286,7 @@ Creating a login and resetting a forgotten password are the **only** operations 
 
 Both verify the caller's JWT belongs to the coach before using the service role (`supabase/functions/_shared/coach.ts`), and both answer browsers only from the origins in the `ALLOWED_ORIGINS` secret (`supabase/functions/_shared/cors.ts`).
 
-There is no email delivery anywhere: the function returns a one-time temporary password (`Hkg-…`) that the panel shows once, the coach shares it over WhatsApp, and the client changes it in the app's **Ajustes → Cambiar contraseña**. The app's login screen tells a client who forgot their password to ask their coach.
+There is no email delivery anywhere: the function returns a one-time temporary password (`Hkg-…`) that the panel shows once, the coach shares it over WhatsApp, and the client changes it in the app's **Configuración → Cambiar contraseña**. The app's login screen tells a client who forgot their password to ask their coach.
 
 ### 6.1 Deploy
 
