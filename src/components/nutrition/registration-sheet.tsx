@@ -20,6 +20,9 @@ import { accentRoom } from "@/src/utils/poster-line";
 
 const SHEET_MAX_SHARE = 0.9;
 const TITLE_SIZE = 26;
+/** Dashes as a style, not the `border-dashed` class: on a phone the class also
+ *  reaches the borders inside the box (the radio, the photo buttons). */
+const DASHED = { borderStyle: "dashed" } as const;
 
 export type SheetTarget = {
   meal: NutritionPlanMeal;
@@ -272,10 +275,8 @@ function SheetBody({
 
       {pick?.kind !== "skipped" && (
         <View
-          className={cn(
-            "mt-1 flex-row items-center gap-3 rounded-[14px] border border-border bg-brand-dark px-3 py-2.5",
-            photoUri == null && "border-dashed",
-          )}
+          className="mt-1 flex-row items-center gap-3 rounded-[14px] border border-border bg-brand-dark px-3 py-2.5"
+          style={photoUri == null ? DASHED : undefined}
         >
           {photoUri != null ? (
             <Image source={{ uri: photoUri }} style={{ width: 40, height: 40, borderRadius: 12 }} contentFit="cover" />
@@ -387,8 +388,8 @@ function RadioRow({
         subtitle != null ? "items-start py-[11px]" : "items-center py-[9px]",
         selected ? "border-brand-primary bg-brand-primary-soft" : "border-border",
         !selected && (quiet ? "bg-transparent" : "bg-brand-dark"),
-        dashed && "border-dashed",
       )}
+      style={dashed ? DASHED : undefined}
     >
       <View
         className={cn(
