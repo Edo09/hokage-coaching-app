@@ -15,7 +15,7 @@ type HeaderPanelProps = {
 
 /**
  * The corner that the design's ghost covers (README: a ~220×300 block,
- * skewX(-18°), off the top right), px. Taller than the panel, which clips it.
+ * skewX(-18°), off the top right), px. Taller than the panel: its box clips it.
  */
 const GHOST_W = 209;
 const GHOST_H = 260;
@@ -32,12 +32,14 @@ export function HeaderPanel({ className, children }: HeaderPanelProps) {
 
   return (
     <View
-      className={cn("overflow-hidden", scheme === "light" && "border-b border-border", className)}
+      className={cn(scheme === "light" && "border-b border-border", className)}
       style={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: 18 }}
     >
       {/* A box without padding for the drawings: straight inside the panel, a
-          phone measures "100%" without the panel's padding. */}
-      <View pointerEvents="none" className="absolute inset-0">
+          phone measures "100%" without the panel's padding. It clips them, not
+          the panel: once a view loses its border (light → dark), Android stops
+          clipping it. */}
+      <View pointerEvents="none" className="absolute inset-0 overflow-hidden">
         <Svg width="100%" height="100%" preserveAspectRatio="none">
           <Defs>
             <LinearGradient id="hp-grad" x1="0" y1="0" x2="0" y2="1">
