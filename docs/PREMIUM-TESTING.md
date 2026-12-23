@@ -13,7 +13,7 @@ The switch `premium_settings.enforced` is **false**, so nobody is locked. The Re
 | Round | What it checks | What it needs | Possible today |
 |---|---|---|---|
 | 1 | Asking the coach for a program or a plan, the coach's side of it, and that nothing is locked while the switch is off | the phone build, the panel, the coach's login | yes |
-| 2 | Buying with RevenueCat's Test Store | set up; the monthly purchase passed, the other steps are open | yes |
+| 2 | Buying with RevenueCat's Test Store | set up; the monthly purchase, the settings card, the panel and a restore passed; the other steps are open | yes |
 | 3 | The locked screens, buying to unlock, «Sin acceso» in the panel | Round 2, and the owner turning the switch on | no |
 | 4 | The 13 cases of the design, in the Apple and Google sandboxes | store accounts and products, a build on a Play testing track | no |
 
@@ -105,7 +105,7 @@ Then:
 - [ ] **R2.1** ⋮ → «Configuración». *Expect:* a card «Suscripción» with «Sin suscripción», «Ver planes» and «Restaurar compras». A dev build shows «Ver planes» even while the switch is off. (In a dev build a floating gear, the developer menu, can sit over ⋮: drag it aside.)
 - [ ] **R2.2** Tap «Ver planes». *Expect:* «Acceso Premium» with three plans, «Mensual», «Trimestral» and «Anual», each with the Test Store's price (the longer ones also a per-month figure and a saving), «Suscribirme», «Restaurar compras», the renewal text and the links «Términos de uso» and «Política de privacidad».
 - [x] **R2.3** (passed 2026-12-23) Pick «Mensual», «Suscribirme», confirm in the Test Store's dialog. *Expect:* «Confirmando tu compra…», then «¡Ya eres Premium!» and «Listo». Success shows only once the server confirms, a few seconds later; after a minute without it the screen says «Tu compra se está procesando» and keeps waiting.
-- [ ] **R2.4** Back in «Configuración». *Expect:* «Suscripción», «Activa», «Se renueva el …», the chip «Compra de prueba (sandbox)» and «Gestionar suscripción».
+- [x] **R2.4** (passed 2026-12-23) Back in «Configuración». *Expect:* «Suscripción», «Activa», «Se renueva el …», the chip «Compra de prueba (sandbox)» and «Gestionar suscripción».
 - [x] **R2.5** (passed 2026-12-23) Owner, SQL: the purchase arrived.
 
 ```sql
@@ -119,7 +119,7 @@ select received_at, event_type, error from public.revenuecat_events
 - [x] **R2.6** (passed 2026-12-23) A test month lasts 5 minutes and its renewal can be a few minutes late: until it arrives the panel reads «Vencida», while the server and the app still count the subscription. Panel: the client's «Membresía» tab shows a card «Suscripción de la tienda» («Activa», the chip «Compra de prueba (sandbox)», the note «Solo lectura: la gestiona la tienda.»), and the «Membresías» page has a line «Suscripción · Activa · …» for that client. «Clientes activos» still counts the active memberships (the switch is off).
 - [ ] **R2.7** On two more TEST accounts, buy «Trimestral» and «Anual». *Expect:* the same as R2.3 to R2.6, with the right plan.
 - [ ] **R2.8** On a TEST account with no subscription, open the paywall and close the Test Store's dialog without buying. *Expect:* nothing happens and no error; you stay on the paywall. Then tap «Suscribirme» twice quickly. *Expect:* one dialog and one purchase.
-- [ ] **R2.9** «Restaurar compras» on an account that has a subscription: «Compras restauradas». On one that has none: «No encontramos compras para restaurar».
+- [ ] **R2.9** (first half passed 2026-12-23) «Restaurar compras» on an account that has a subscription: «Compras restauradas». On one that has none: «No encontramos compras para restaurar».
 
 ## Round 3: the locked screens (not possible yet)
 
