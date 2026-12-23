@@ -16,8 +16,10 @@ import type { MealItem, NutritionPlanMeal, NutritionPlanOption } from "@/src/typ
 import { cn } from "@/src/utils/cn";
 import { optionFoodsText, optionLabel, type RegistrationChoice } from "@/src/utils/meal-registration";
 import type { ResolvedDay } from "@/src/utils/nutrition-plan";
+import { accentRoom } from "@/src/utils/poster-line";
 
 const SHEET_MAX_SHARE = 0.9;
+const TITLE_SIZE = 26;
 
 export type SheetTarget = {
   meal: NutritionPlanMeal;
@@ -196,11 +198,15 @@ function SheetBody({
       contentContainerClassName="gap-2 px-4 pt-3.5"
     >
       <View className="flex-row items-baseline justify-between gap-3">
-        <PosterText size={26} numberOfLines={1} className="flex-shrink">
+        <PosterText size={TITLE_SIZE} numberOfLines={1} className="flex-shrink">
           {name}
         </PosterText>
         {meal.time_hint != null && meal.time_hint !== "" && (
-          <Text numberOfLines={1} className="flex-shrink text-[11px] font-semibold text-content-tertiary">
+          <Text
+            numberOfLines={1}
+            className="flex-shrink text-[11px] font-semibold text-content-tertiary"
+            style={accentRoom(TITLE_SIZE)}
+          >
             {meal.time_hint}
           </Text>
         )}

@@ -5,6 +5,7 @@ import { useColors } from "@/src/theme/colors";
 import { Text, View } from "@/src/tw";
 import { cn } from "@/src/utils/cn";
 import { skewTransforms } from "@/src/utils/lean";
+import { accentRoom, posterLineHeight } from "@/src/utils/poster-line";
 
 /* Dojo Poster primitives — the skew/caps/dash language shared by every
    redesigned screen. Values from the design handoff README (exact). */
@@ -99,6 +100,10 @@ export function CapsLabel({
 /**
  * Anton display text — poster titles and large numerals. Always uppercase,
  * tight line-height (README: 0.95–1.05), optional tabular numerals.
+ * In an `items-baseline` row, give the text beside a title the title's
+ * `accentRoom` too: a phone leaves that padding out of a text's baseline, so
+ * with only one of them padded they don't line up. Numerals have no accents
+ * and get no room.
  */
 export function PosterText({
   size,
@@ -125,10 +130,10 @@ export function PosterText({
       style={[
         {
           fontSize: size,
-          lineHeight: Math.round(size * 1.05),
+          lineHeight: posterLineHeight(size),
           letterSpacing: size * 0.01,
         },
-        tabular && { fontVariant: ["tabular-nums"] },
+        tabular ? { fontVariant: ["tabular-nums"] } : accentRoom(size),
         style,
       ]}
     >

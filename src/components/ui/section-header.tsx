@@ -3,6 +3,7 @@ import React from "react";
 import { CapsLabel, PosterText } from "@/src/components/ui/poster";
 import { Pressable, View } from "@/src/tw";
 import { cn } from "@/src/utils/cn";
+import { accentRoom } from "@/src/utils/poster-line";
 
 type SectionHeaderProps = {
   title: string;
@@ -11,14 +12,16 @@ type SectionHeaderProps = {
   className?: string;
 };
 
-// Dojo Poster section header: Anton 22 title + red caps action label.
+const TITLE_SIZE = 19;
+
+// Dojo Poster section header: Anton title + red caps action label.
 export function SectionHeader({ title, actionLabel, onAction, className }: SectionHeaderProps) {
   return (
     <View className={cn("flex-row items-baseline justify-between", className)}>
-      <PosterText size={19}>{title}</PosterText>
+      <PosterText size={TITLE_SIZE}>{title}</PosterText>
       {actionLabel != null && onAction != null && (
         <Pressable onPress={onAction} accessibilityRole="button" hitSlop={8}>
-          <CapsLabel size={10} className="text-brand-primary font-bold">
+          <CapsLabel size={10} className="text-brand-primary font-bold" style={accentRoom(TITLE_SIZE)}>
             {actionLabel}
           </CapsLabel>
         </Pressable>
