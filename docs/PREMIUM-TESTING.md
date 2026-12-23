@@ -6,14 +6,14 @@ For someone who will try Premium by hand: a **client** on a phone and the **coac
 
 Related: the design, `docs/superpowers/specs/2026-11-16-premium-subscriptions-design.md`; the server, the switch and the SQL, `docs/ADMIN_WEB_DB_CONNECTION.md` §6.7.
 
-## Where things stand (2026-12-09)
+## Where things stand (2026-12-23)
 
-A read-only look at the live project on that day: the switch `premium_settings.enforced` is **false**, so nobody is locked; there are 3 clients, 1 membership, 0 store subscriptions, 0 RevenueCat events and 0 content requests. The dev client this checklist uses (a debug build made on 2026-11-24) has no RevenueCat key, and the RevenueCat project had not been created yet on that date (`CLAUDE.md`).
+The switch `premium_settings.enforced` is **false**, so nobody is locked, and there are 0 store subscriptions. The RevenueCat project now exists (Test Store only), with its webhook and both function secrets; a test event answered 200. The dev client this checklist uses (a debug build made on 2026-11-24) takes its code, and the Test Store key, from the app server on the PC.
 
 | Round | What it checks | What it needs | Possible today |
 |---|---|---|---|
 | 1 | Asking the coach for a program or a plan, the coach's side of it, and that nothing is locked while the switch is off | the phone build, the panel, the coach's login | yes |
-| 2 | Buying with RevenueCat's Test Store | a RevenueCat project, two function secrets, a test key in the build | no |
+| 2 | Buying with RevenueCat's Test Store | the Test Store key in `.env.local` (the rest of the setup is done) | yes, with that key |
 | 3 | The locked screens, buying to unlock, «Sin acceso» in the panel | Round 2, and the owner turning the switch on | no |
 | 4 | The 13 cases of the design, in the Apple and Google sandboxes | store accounts and products, a build on a Play testing track | no |
 
@@ -91,13 +91,13 @@ The switch is off, so every client counts as having access.
 - [ ] **R1.8 Add a client from the panel.** «Añadir cliente» (name and email), twice with different test names: once with «Dar acceso ahora» on (the default) and once with it off. *Expect:* each shows «Cliente creado» and a temporary password. With the toggle on, that client's «Membresía» tab shows an active membership with no end date and «Clientes activos» on the «Panel» goes up by one; with it off there is no membership and the count does not move. The dialog tells the client to change the password in the app's «Configuración».
 - [ ] **R1.9 Still dark.** Panel: «Sin acceso» and «Dar acceso» appear nowhere, and «Clientes activos» equals the number of active memberships (1 on 2026-12-09, plus what R1.8 added). Phone: ⋮ → «Configuración» has no «Suscripción» card (it appears once a subscription exists, or in a dev build that has a RevenueCat key).
 
-## Round 2: buying with RevenueCat's Test Store (not possible yet)
+## Round 2: buying with RevenueCat's Test Store
 
-Owner first:
+Owner first. The first three were done on 2026-12-23 (test prices: US$9.99, 26.99 and 89.99; the real ones are the coach's to decide):
 
-- [ ] RevenueCat: a project with a Test Store, the products attached to the entitlement `premium_access`, and one offering holding the packages `$rc_monthly`, `$rc_three_month` and `$rc_annual`.
-- [ ] Supabase function secrets (`supabase secrets set … --project-ref rzgwkwxskrovxnnymxqo`): `REVENUECAT_API_KEY` (the project's secret key, `sk_…`) and `REVENUECAT_WEBHOOK_SECRET`.
-- [ ] RevenueCat → Integrations → Webhooks: URL `https://rzgwkwxskrovxnnymxqo.supabase.co/functions/v1/revenuecat-webhook`, the same value as `REVENUECAT_WEBHOOK_SECRET` in Authorization, production and sandbox, all apps. «Send test event». *Expect:* 200 and a `TEST` row in `revenuecat_events` with outcome `ignored`.
+- [x] RevenueCat: a project with a Test Store, the products attached to the entitlement `premium_access`, and one offering holding the packages `$rc_monthly`, `$rc_three_month` and `$rc_annual`.
+- [x] Supabase function secrets (`npx supabase@3.1.0 secrets set … --remote=rzgwkwxskrovxnnymxqo`): `REVENUECAT_API_KEY` (the project's secret key, `sk_…`, API version V1) and `REVENUECAT_WEBHOOK_SECRET`.
+- [x] RevenueCat → Integrations → Webhooks: URL `https://rzgwkwxskrovxnnymxqo.supabase.co/functions/v1/revenuecat-webhook`, the same value as `REVENUECAT_WEBHOOK_SECRET` in Authorization, production and sandbox, all apps. «Send test event». *Expect:* 200 and a `TEST` row in `revenuecat_events` with outcome `ignored`.
 - [ ] In the app repo's `.env.local`: `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY=test_…` (the Test Store key; development only, a release build ignores it). Restart `npm start` (add `--clear` if the old value sticks) and reopen the app.
 
 Then:

@@ -93,14 +93,16 @@ What this means when working here:
   coach's content or log against it (restrictive RLS, after a 72-hour grace),
   cannot ask for a program or plan (`request_content`, rows in
   `content_requests`, bell kind `content_requested`), and the daily coach
-  notices and block-ending pushes skip them. The function secrets
-  `REVENUECAT_WEBHOOK_SECRET` and `REVENUECAT_API_KEY` are not set yet (no
-  RevenueCat project). The app part is built (2026-11-23: `usePremiumAccess`
+  notices and block-ending pushes skip them. The RevenueCat project («The
+  Hokage App», Test Store only: no App Store or Play products yet) and the
+  function secrets `REVENUECAT_WEBHOOK_SECRET` and `REVENUECAT_API_KEY` were
+  set up on 2026-12-23; a test event from its webhook answered 200. The app
+  part is built (2026-11-23: `usePremiumAccess`
   over `get_my_access()`, the `/paywall` route, the request sheet, the empty,
   pending and locked states of the training and nutrition tabs and Home, a
   Settings card, reminders that follow access; `react-native-purchases` behind
   `src/lib/purchases.ts`, native only), but **no purchase has run on a device**:
-  it needs a development build and the RevenueCat project, with
+  it needs a development build and
   `EXPO_PUBLIC_REVENUECAT_IOS_KEY` / `_ANDROID_KEY` per EAS environment (a Test
   Store `test_…` key only in `development`). A subscription that is active and
   set to renew is not locked at its period end (the app counts it for 72 h more
