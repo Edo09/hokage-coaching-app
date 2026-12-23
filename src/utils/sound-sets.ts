@@ -1,4 +1,5 @@
 import type { AlertMode } from "@/src/lib/alert-mode";
+import { VIBRATIONS } from "@/src/utils/vibration";
 
 // Which sound plays at each moment of a workout. The coach picks a set per
 // moment in the panel («Sonidos de la app», one row in
@@ -82,8 +83,7 @@ export function customSoundFiles(row: Record<string, unknown> | null | undefined
     path, so a new upload is a new download. */
 export const customSoundCacheName = (path: string): string => path.slice("custom/".length);
 
-/** The classic set keeps the names it shipped with (rest_done.wav is also a
-    notification sound, by that name). */
+/** The classic set keeps the names it shipped with. */
 const CLASSIC_FILES: Record<Cue, string> = {
   start: "rest_start.wav",
   warn: "rest_warn.wav",
@@ -104,38 +104,38 @@ const CHANNEL_BASE: Record<AlertMode, string> = {
 };
 
 /**
- * The vibration's version in the channel ids that vibrate. Android keeps a
- * channel's first sound and vibration for good, so a new vibration
- * (src/utils/vibration.ts) takes new channels: bump this, and add the old
- * ids to OLD_VIBRATION_CHANNELS.
+ * The version in the channel ids. Android keeps a channel's first sound and
+ * vibration for good, so a change to either takes new channels: bump this, and
+ * add the previous ids to OLD_REST_CHANNELS.
  */
-const VIBRATION_VERSION = "v2";
+const CHANNEL_VERSION = "v3";
 
-/** Channels with an earlier vibration, still on phones from older builds. */
-const OLD_VIBRATION_CHANNELS = ["rest-sound-vibrate", "rest-vibrate"];
-
-/**
- * The Android channel for the «rest over» notification. Android keeps a
- * channel's first sound and vibration for good, so each set's sound gets
- * channels of its own (the classic set has no suffix), and so does each
- * version of the vibration. Vibrate-only plays no sound, so it has one
- * channel whatever the set; sound-only doesn't vibrate, so it has no version.
- */
-export function restChannelId(mode: AlertMode, set: SoundSet): string {
-  const sound = mode === "vibrate" || set === "classic" ? "" : `-${set}`;
-  const vibration = mode === "sound" ? "" : `-${VIBRATION_VERSION}`;
-  return `${CHANNEL_BASE[mode]}${sound}${vibration}`;
+/** The Android channel for the «rest over» notification, one per alert mode. */
+export function restChannelId(mode: AlertMode): string {
+  return `${CHANNEL_BASE[mode]}-${CHANNEL_VERSION}`;
 }
 
-/** The channels to drop: the other sets' sound channels, once the coach
-    moves to another «rest over» sound, and the earlier vibration's (so the
-    phone's notification settings list one of each, not every one ever). */
-export function staleRestChannelIds(inUse: SoundSet): string[] {
-  return [
-    ...OLD_VIBRATION_CHANNELS,
-    ...SOUND_SETS.filter((set) => set !== inUse).flatMap((set) => [
-      restChannelId("both", set),
-      restChannelId("sound", set),
-    ]),
-  ];
+/** What that channel asks Android for. No `sound` key means the phone's own
+    notification sound; `null` means silent. */
+export function restChannelSettings(mode: AlertMode) {
+  return {
+    ...(mode === "vibrate" ? { sound: null } : null),
+    enableVibrate: mode !== "sound",
+    vibrationPattern: mode === "sound" ? null : [...VIBRATIONS.done],
+  };
 }
+
+/** Channels from earlier builds, dropped so the phone's notification settings
+    list only today's. */
+export const OLD_REST_CHANNELS: readonly string[] = [
+  "rest-sound-vibrate",
+  "rest-vibrate",
+  "rest-sound",
+  "rest-sound-vibrate-v2",
+  "rest-vibrate-v2",
+  ...["bells", "ring", "arcade"].flatMap((set) => [
+    `rest-sound-${set}`,
+    `rest-sound-vibrate-${set}`,
+    `rest-sound-vibrate-${set}-v2`,
+  ]),
+];

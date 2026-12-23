@@ -20,7 +20,7 @@ describe("VIBRATIONS", () => {
 
   it("makes the end of a rest the longest: the phone is often face-down on a bench", () => {
     const total = (p: readonly number[]) => buzzesOf(p).reduce((a, b) => a + b, 0);
-    assert.ok(total(VIBRATIONS.done) >= 1200, `done buzzes ${total(VIBRATIONS.done)} ms`);
+    assert.ok(total(VIBRATIONS.done) >= 3000, `done buzzes ${total(VIBRATIONS.done)} ms`);
     for (const [moment, pattern] of Object.entries(VIBRATIONS)) {
       if (moment !== "done") assert.ok(total(pattern) < total(VIBRATIONS.done), `${moment} outlasts done`);
     }

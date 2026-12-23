@@ -5,8 +5,9 @@ import {
   setAudioModeAsync,
   type AudioPlayer,
 } from "expo-audio";
-import { AppState, Platform, Vibration } from "react-native";
+import { Alert, AppState, Linking, Platform, Vibration } from "react-native";
 
+import { canScheduleExactAlarms, openExactAlarmSettings } from "@/modules/exact-alarms";
 import i18n from "@/src/i18n";
 import { alertSounds, alertVibrates, type AlertMode, getAlertMode } from "@/src/lib/alert-mode";
 import { isReminderData } from "@/src/lib/reminders";
@@ -15,10 +16,10 @@ import { getCustomSoundFiles, getSoundChoice } from "@/src/lib/sound-choice";
 import { isCoachPushData } from "@/src/utils/push";
 import {
   type Cue,
+  OLD_REST_CHANNELS,
   restChannelId,
+  restChannelSettings,
   type SoundSet,
-  soundFileName,
-  staleRestChannelIds,
 } from "@/src/utils/sound-sets";
 import { type BuzzKind, VIBRATIONS } from "@/src/utils/vibration";
 
@@ -42,13 +43,17 @@ import { type BuzzKind, VIBRATIONS } from "@/src/utils/vibration";
  *
  * Which sound plays at each moment is the coach's pick (the panel's «Sonidos
  * de la app», `@/src/lib/sound-choice`), also read when it plays: a built-in
- * set, or the coach's own file. The «rest over» notification can only use
- * sounds built into the app, so with the coach's own file it plays classic.
+ * set, or the coach's own file. Except «rest over», which is the phone's own
+ * notification sound: on Android both in the app and in its notification, on
+ * iPhone in the notification.
  */
 
 /** iOS only buzzes for a notification that has a sound, so "vibrate only"
     plays silence. */
 const SILENT_SOUND = "rest_silent.wav";
+
+/** Android's address for the phone's chosen notification sound. */
+const PHONE_SOUND = "content://settings/system/notification_sound";
 
 /**
  * Android vibration patterns, [wait, buzz, wait, buzz…], from
@@ -62,8 +67,7 @@ const isWeb = Platform.OS === "web";
 
 /**
  * Every set's files, by moment, named by `soundFileName` (Metro needs each
- * require spelled out). Only the «done» ones are also notification sounds,
- * so only they are in app.json's notification sounds.
+ * require spelled out).
  */
 const SOUNDS: Record<SoundSet, Record<Cue, number>> = {
   classic: {
@@ -100,7 +104,8 @@ const players = new Map<string, AudioPlayer>();
 
 /**
  * The player for a moment's sound: the coach's own file once it is on the
- * phone (`@/src/lib/custom-sounds`), else the coach's built-in set. Built on
+ * phone (`@/src/lib/custom-sounds`), else the coach's built-in set; on Android
+ * «rest over» is the phone's notification sound instead. Built on
  * demand, not at import: constructing a player allocates a decoder (and on
  * web fetches the asset), and most sessions — nutrition, progress — never
  * start a rest timer. `primeRestAlert` is what keeps that cost off the moment
@@ -110,11 +115,13 @@ function getPlayer(cue: Cue): AudioPlayer | null {
   const path = getCustomSoundFiles()[cue];
   const custom = path != null ? customSoundUri(path) : null;
   const set = getSoundChoice()[cue];
-  const key = custom ?? `${set}/${cue}`;
+  const phone = cue === "done" && Platform.OS === "android";
+  const uri = phone ? PHONE_SOUND : custom;
+  const key = uri ?? `${set}/${cue}`;
   const existing = players.get(key);
   if (existing != null) return existing;
   try {
-    const created = createAudioPlayer(custom != null ? { uri: custom } : SOUNDS[set][cue]);
+    const created = createAudioPlayer(uri != null ? { uri } : SOUNDS[set][cue]);
     players.set(key, created);
     return created;
   } catch {
@@ -139,22 +146,19 @@ function play(cue: Cue) {
 const createdChannels = new Set<string>();
 
 /**
- * Create the Android channel for this mode and «rest over» set if this
- * session hasn't yet, and return its id. Android takes sound and vibration
- * from the channel, and a channel is immutable once created, so each mode,
- * and each set's sound, is its own channel (`restChannelId`).
+ * Create the Android channel for this mode if this session hasn't yet, and
+ * return its id. Android takes sound and vibration from the channel, and a
+ * channel is immutable once created, so each mode is its own channel
+ * (`restChannelId`).
  */
-async function ensureChannel(mode: AlertMode, set: SoundSet): Promise<string> {
-  const id = restChannelId(mode, set);
+async function ensureChannel(mode: AlertMode): Promise<string> {
+  const id = restChannelId(mode);
   if (Platform.OS !== "android" || createdChannels.has(id)) return id;
   try {
     await Notifications.setNotificationChannelAsync(id, {
       name: i18n.t(`settings.restAlertChannel_${mode}`),
       importance: Notifications.AndroidImportance.HIGH,
-      // null = no sound (vibrate only).
-      sound: alertSounds(mode) ? soundFileName(set, "done") : null,
-      enableVibrate: alertVibrates(mode),
-      vibrationPattern: alertVibrates(mode) ? pattern("done") : null,
+      ...restChannelSettings(mode),
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
       // ALARM usage, not NOTIFICATION: it plays on the alarm stream, so a phone
       // silenced for the gym still ends the set audibly. Same call as
@@ -169,22 +173,19 @@ async function ensureChannel(mode: AlertMode, set: SoundSet): Promise<string> {
   return id;
 }
 
-/** The «rest over» set whose channels this session has already tidied. */
-let tidiedFor: SoundSet | null = null;
+/** Whether this session has dropped earlier builds' channels. */
+let tidied = false;
 
 /**
- * Drop the other sets' sound channels once the coach has moved to another
- * «rest over» sound, so the phone's notification settings list one, not
- * one per set ever used. Run when a rest is scheduled, right after the
- * previous rest's notification was cancelled, so none is pending on them.
+ * Drop the channels earlier builds made, so the phone's notification settings
+ * list only today's. Run when a rest is scheduled, right after the previous
+ * rest's notification was cancelled, so none is pending on them.
  */
-async function dropStaleChannels(set: SoundSet): Promise<void> {
-  if (Platform.OS !== "android" || tidiedFor === set) return;
-  tidiedFor = set;
-  const stale = staleRestChannelIds(set);
-  stale.forEach((id) => createdChannels.delete(id));
+async function dropStaleChannels(): Promise<void> {
+  if (Platform.OS !== "android" || tidied) return;
+  tidied = true;
   await Promise.all(
-    stale.map((id) => Notifications.deleteNotificationChannelAsync(id).catch(() => {})),
+    OLD_REST_CHANNELS.map((id) => Notifications.deleteNotificationChannelAsync(id).catch(() => {})),
   );
 }
 
@@ -229,7 +230,7 @@ export function setupRestAlerts() {
   // The channel for the default mode, so Android 13+ has one to attach the
   // notification-permission prompt to. Other modes' channels are created when
   // first used (scheduleRestDoneNotification).
-  void ensureChannel(getAlertMode(), getSoundChoice().done);
+  void ensureChannel(getAlertMode());
 }
 
 /**
@@ -363,6 +364,31 @@ async function ensurePermission(): Promise<boolean> {
   return granted;
 }
 
+/** Asked once per app run each. */
+const asked = new Set<"notifications" | "alarms">();
+
+/**
+ * Without these Android says nothing at 0:00 on a locked screen: with no
+ * notification permission there is none at all, and without «Alarms &
+ * reminders» it arrives late. Asked when a rest starts, when it matters.
+ */
+function askToAllow(what: "notifications" | "alarms") {
+  if (asked.has(what)) return;
+  asked.add(what);
+  const open = () => {
+    if (what === "alarms" && openExactAlarmSettings()) return;
+    void Linking.openSettings().catch(() => {});
+  };
+  Alert.alert(
+    i18n.t("program.restLockedTitle"),
+    i18n.t(what === "alarms" ? "program.restAllowAlarms" : "program.restAllowNotifications"),
+    [
+      { text: i18n.t("reminders.notNow"), style: "cancel" },
+      { text: i18n.t("settings.exactAlarmsAction"), onPress: open },
+    ],
+  );
+}
+
 /**
  * Schedule the "rest is over" notification `seconds` out, replacing any
  * pending one. Call on every change to the end time — start, resume, +30s.
@@ -381,12 +407,15 @@ export function scheduleRestDoneNotification(seconds: number, label?: string | n
   cancelRestDoneNotification();
   const mine = token;
   const mode = getAlertMode();
-  const set = getSoundChoice().done;
 
   void (async () => {
-    const channelId = await ensureChannel(mode, set);
-    await dropStaleChannels(set);
-    if (!(await ensurePermission())) return;
+    const channelId = await ensureChannel(mode);
+    await dropStaleChannels();
+    if (!(await ensurePermission())) {
+      askToAllow("notifications");
+      return;
+    }
+    if (!canScheduleExactAlarms()) askToAllow("alarms");
     try {
       const id = await Notifications.scheduleNotificationAsync({
         content: {
@@ -394,10 +423,11 @@ export function scheduleRestDoneNotification(seconds: number, label?: string | n
           body: label
             ? i18n.t("program.restNotifNext", { name: label })
             : i18n.t("program.restNotifBody"),
-          // iOS reads the sound off the notification (and only buzzes when
-          // there is one, hence silence for "vibrate only"); Android ignores
-          // this and uses the channel's.
-          sound: alertSounds(mode) ? soundFileName(set, "done") : SILENT_SOUND,
+          // The phone's own sound. iOS reads it off the notification (and only
+          // buzzes when there is one, hence silence for "vibrate only");
+          // Android plays the channel's, but mutes a notification that names
+          // no sound here.
+          sound: alertSounds(mode) ? true : SILENT_SOUND,
         },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,

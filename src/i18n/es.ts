@@ -295,6 +295,9 @@ export default {
     // El temporizador en marcha (restEyebrow es el día de descanso).
     restTimer: "Descanso",
     restNotifBody: "A darle — toca la siguiente serie.",
+    restLockedTitle: "Aviso con la pantalla bloqueada",
+    restAllowAlarms: "Permite «Alarmas y recordatorios» para que el fin del descanso suene a tiempo con la pantalla bloqueada.",
+    restAllowNotifications: "Activa las notificaciones de la app para que el fin del descanso suene con la pantalla bloqueada.",
     restNotifNext: "A darle — {{name}}",
     restPause: "Pausar descanso",
     restResume: "Reanudar descanso",

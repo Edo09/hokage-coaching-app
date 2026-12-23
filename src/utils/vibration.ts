@@ -11,8 +11,8 @@ export const VIBRATIONS = {
   start: [0, 200],
   /** 10 seconds of rest left: two buzzes. */
   warn: [0, 180, 120, 180],
-  /** The rest is over: three long buzzes. Also the notification's pattern. */
-  done: [0, 500, 150, 500, 150, 500],
+  /** The rest is over: four long buzzes. Also the notification's pattern. */
+  done: [0, 800, 200, 800, 200, 800, 200, 800],
   /** A new record: short, then long. */
   record: [0, 160, 100, 320],
   /** A finished day: two short, then long. */

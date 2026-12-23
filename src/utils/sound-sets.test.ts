@@ -12,12 +12,14 @@ import {
   customSoundCacheName,
   customSoundFiles,
   DEFAULT_SOUND_CHOICE,
+  OLD_REST_CHANNELS,
   restChannelId,
+  restChannelSettings,
   SOUND_SETS,
   soundChoiceFromRow,
   soundFileName,
-  staleRestChannelIds,
 } from "@/src/utils/sound-sets";
+import { VIBRATIONS } from "@/src/utils/vibration";
 
 describe("soundChoiceFromRow", () => {
   it("reads the coach's row, one column per moment", () => {
@@ -76,10 +78,9 @@ describe("the coach's own sounds", () => {
     assert.deepEqual(customSoundFiles({ rest_warn: "custom", rest_warn_file: null }), {});
   });
 
-  it("falls back to classic: before the file is on the phone, and for the notification", () => {
+  it("falls back to classic before the file is on the phone", () => {
     const row = { rest_done: "custom", rest_done_file: "custom/rest_done-2.wav" };
     assert.equal(soundChoiceFromRow(row).done, "classic");
-    assert.equal(restChannelId("both", soundChoiceFromRow(row).done), restChannelId("both", "classic"));
   });
 
   it("names the phone's copy after the upload, so a new upload is a new file", () => {
@@ -108,18 +109,12 @@ describe("soundFileName", () => {
     }
   });
 
-  it("bundles every set's «Rest over» sound for notifications (app.json)", () => {
+  it("bundles the silent sound a vibrate-only notification names (app.json)", () => {
     const app = JSON.parse(readFileSync("app.json", "utf8"));
     const plugin = app.expo.plugins.find(
       (p: unknown) => Array.isArray(p) && p[0] === "expo-notifications",
     );
-    const bundled: string[] = plugin[1].sounds;
-    for (const set of SOUND_SETS) {
-      assert.ok(
-        bundled.includes(`./assets/sounds/${soundFileName(set, "done")}`),
-        `${soundFileName(set, "done")} is not in app.json's notification sounds`,
-      );
-    }
+    assert.ok(plugin[1].sounds.includes("./assets/sounds/rest_silent.wav"));
   });
 });
 
@@ -141,46 +136,42 @@ describe("the player's files (src/lib/rest-alert.ts)", () => {
 });
 
 describe("restChannelId", () => {
-  it("keeps the sound-only classic channel; the ones that vibrate are new (v2)", () => {
-    // Android keeps a channel's first sound and vibration: the longer
-    // vibration needs new channels.
-    assert.equal(restChannelId("both", "classic"), "rest-sound-vibrate-v2");
-    assert.equal(restChannelId("sound", "classic"), "rest-sound");
-    assert.equal(restChannelId("vibrate", "classic"), "rest-vibrate-v2");
-  });
-
-  it("gives each other set's sound a channel of its own", () => {
-    // Android keeps a channel's first sound, so a new sound needs a new channel.
-    assert.equal(restChannelId("both", "ring"), "rest-sound-vibrate-ring-v2");
-    assert.equal(restChannelId("sound", "bells"), "rest-sound-bells");
-  });
-
-  it("has one vibrate-only channel whatever the set: it plays no sound", () => {
-    assert.equal(restChannelId("vibrate", "arcade"), "rest-vibrate-v2");
+  it("is new for every mode: the phone's sound and the longer vibration need new channels", () => {
+    // Android keeps a channel's first sound and vibration for good.
+    assert.equal(restChannelId("both"), "rest-sound-vibrate-v3");
+    assert.equal(restChannelId("vibrate"), "rest-vibrate-v3");
+    assert.equal(restChannelId("sound"), "rest-sound-v3");
   });
 });
 
-describe("staleRestChannelIds", () => {
-  it("lists the other sets' sound channels and the old vibration's, never the ones in use", () => {
-    const stale = staleRestChannelIds("ring");
-    // The first vibration's channels, on phones since the first builds.
-    assert.ok(stale.includes("rest-sound-vibrate"));
-    assert.ok(stale.includes("rest-vibrate"));
-    // The other sets'.
-    assert.ok(stale.includes("rest-sound-vibrate-v2"));
-    assert.ok(stale.includes("rest-sound"));
-    assert.ok(stale.includes("rest-sound-vibrate-bells-v2"));
-    assert.ok(stale.includes("rest-sound-arcade"));
-    // In use.
-    assert.ok(!stale.includes("rest-sound-vibrate-ring-v2"));
-    assert.ok(!stale.includes("rest-sound-ring"));
-    assert.ok(!stale.includes("rest-vibrate-v2"));
-    assert.equal(stale.length, 2 + (SOUND_SETS.length - 1) * 2);
+describe("restChannelSettings", () => {
+  it("asks for the phone's own notification sound by naming none", () => {
+    // A `sound` key, even null, would replace the phone's default.
+    assert.ok(!("sound" in restChannelSettings("both")));
+    assert.ok(!("sound" in restChannelSettings("sound")));
+    assert.equal(restChannelSettings("vibrate").sound, null);
   });
 
-  it("drops the old vibration's channels with the classic set too", () => {
-    const stale = staleRestChannelIds("classic");
-    assert.ok(stale.includes("rest-sound-vibrate") && stale.includes("rest-vibrate"));
-    assert.ok(!stale.includes("rest-sound-vibrate-v2") && !stale.includes("rest-sound"));
+  it("vibrates with the rest-over pattern, except in sound only", () => {
+    assert.deepEqual(restChannelSettings("both").vibrationPattern, [...VIBRATIONS.done]);
+    assert.deepEqual(restChannelSettings("vibrate").vibrationPattern, [...VIBRATIONS.done]);
+    assert.equal(restChannelSettings("sound").enableVibrate, false);
+    assert.equal(restChannelSettings("sound").vibrationPattern, null);
+  });
+});
+
+describe("OLD_REST_CHANNELS", () => {
+  it("lists every channel an earlier build could have made, and none of today's", () => {
+    const earlier = [
+      "rest-sound-vibrate", "rest-vibrate", "rest-sound",
+      "rest-sound-vibrate-v2", "rest-vibrate-v2",
+      ...["bells", "ring", "arcade"].flatMap((set) => [
+        `rest-sound-${set}`, `rest-sound-vibrate-${set}`, `rest-sound-vibrate-${set}-v2`,
+      ]),
+    ];
+    assert.deepEqual([...OLD_REST_CHANNELS].sort(), earlier.sort());
+    for (const mode of ["both", "vibrate", "sound"] as const) {
+      assert.ok(!OLD_REST_CHANNELS.includes(restChannelId(mode)));
+    }
   });
 });

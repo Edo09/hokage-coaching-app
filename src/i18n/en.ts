@@ -295,6 +295,9 @@ export default {
     // The running timer (restEyebrow is the rest day).
     restTimer: "Rest",
     restNotifBody: "Back to it — next set is up.",
+    restLockedTitle: "Alert with the screen locked",
+    restAllowAlarms: "Allow \"Alarms & reminders\" so the end of a rest rings on time with the screen locked.",
+    restAllowNotifications: "Turn on the app's notifications so the end of a rest rings with the screen locked.",
     restNotifNext: "Back to it — {{name}}",
     restPause: "Pause rest",
     restResume: "Resume rest",

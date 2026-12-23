@@ -66,8 +66,12 @@ What this means when working here:
   (`custom/<moment>-<time>.wav`). The app reads the row on open, downloads the
   uploads, and keeps both offline. Built-in sets are in `assets/sounds`
   (`src/utils/sound-sets.ts`) and the panel's `public/sounds`: a new one takes
-  a new build. The «rest over» notification can only use built-in sounds, so
-  with an upload it plays the classic one (the upload plays in the app).
+  a new build. «Rest over» is the exception: since 2026-12-23 it is the
+  phone's own notification sound (on Android in the app and in its
+  notification, on iPhone in the notification), so the coach's pick for that
+  moment is only heard on the web app and in the open iPhone app. On a locked
+  Android phone it needs the notification permission and «Alarms & reminders»;
+  the app asks for them when a rest starts (`src/lib/rest-alert.ts`).
 - Meal estimates: triggers on `meal_items` post new or changed registrations
   through `pg_net` to the `estimate-meal` Edge Function (deployed with
   `--no-verify-jwt`; it checks `ESTIMATE_MEAL_SECRET`, which Vault also holds
