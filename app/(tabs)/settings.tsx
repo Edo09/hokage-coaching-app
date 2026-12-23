@@ -8,6 +8,7 @@ import { CoachSection } from "@/src/components/coach-section";
 import { NotificationsCard } from "@/src/components/notifications-card";
 import { SettingsRow } from "@/src/components/settings-row";
 import { Button, Card, Input, Screen, useToast } from "@/src/components/ui";
+import { PRIVACY_POLICY_URL } from "@/src/config/purchases";
 import { setLanguage } from "@/src/i18n";
 import { ALERT_MODES, setAlertMode, useAlertMode } from "@/src/lib/alert-mode";
 import { Reveal } from "@/src/lib/motion";
@@ -176,11 +177,6 @@ function RestAlertCard() {
   );
 }
 
-// Public privacy-policy page (the panel serves it at /privacidad.html). Set
-// per deployment in EAS, since the URL is the coach's domain; the row is
-// hidden until it is set.
-const PRIVACY_POLICY_URL = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL;
-
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation();
   const scheme = useThemeScheme();
@@ -217,17 +213,15 @@ export default function SettingsScreen() {
 
       <ChangePasswordCard />
 
-      {PRIVACY_POLICY_URL ? (
-        <Card className="py-0">
-          <SettingsRow
-            icon="shield-checkmark-outline"
-            label={t("settings.privacyPolicy")}
-            value=""
-            onPress={() => void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
-            last
-          />
-        </Card>
-      ) : null}
+      <Card className="py-0">
+        <SettingsRow
+          icon="shield-checkmark-outline"
+          label={t("settings.privacyPolicy")}
+          value=""
+          onPress={() => void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
+          last
+        />
+      </Card>
 
       {/* Coach + membership (moved from Profile — read-only, coach manages on web) */}
       <CoachSection />

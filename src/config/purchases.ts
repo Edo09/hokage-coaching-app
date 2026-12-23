@@ -51,9 +51,19 @@ export function resolveSdkKey(
   return key;
 }
 
-/** The public privacy-policy page (the panel serves /privacidad.html). */
-export const PRIVACY_POLICY_URL: string | null =
-  process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL?.trim() || null;
+/** The public privacy-policy page: the coach's panel publishes it. */
+export const PANEL_PRIVACY_POLICY_URL = "https://hokage-web-panel.vercel.app/privacidad.html";
+
+/**
+ * The privacy-policy link of Configuración and the paywall. Both stores want it
+ * inside the app, so it is never missing: the variable is only for a page that
+ * lives elsewhere, such as the coach's own domain.
+ */
+export function privacyPolicyUrl(configured: string | undefined): string {
+  return configured?.trim() || PANEL_PRIVACY_POLICY_URL;
+}
+
+export const PRIVACY_POLICY_URL = privacyPolicyUrl(process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL);
 
 /** The coach's own Terms of Use page, when they have one. */
 export const TERMS_URL_ENV: string | undefined = process.env.EXPO_PUBLIC_TERMS_OF_USE_URL;

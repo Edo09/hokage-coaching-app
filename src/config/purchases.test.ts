@@ -8,8 +8,10 @@ import { describe, it } from "node:test";
 import {
   APPLE_STANDARD_EULA_URL,
   ENTITLEMENT_ID,
+  PANEL_PRIVACY_POLICY_URL,
   PLAN_KINDS,
   PLAN_PACKAGE_TYPES,
+  privacyPolicyUrl,
   resolveSdkKey,
   termsUrl,
 } from "@/src/config/purchases";
@@ -76,6 +78,22 @@ describe("termsUrl", () => {
     assert.equal(termsUrl("android", ""), null);
     assert.equal(termsUrl("web", undefined), null);
     assert.equal(termsUrl("web", "  "), null);
+  });
+});
+
+describe("privacyPolicyUrl", () => {
+  it("links to the page the panel publishes when none is configured", () => {
+    assert.equal(PANEL_PRIVACY_POLICY_URL, "https://hokage-web-panel.vercel.app/privacidad.html");
+    assert.equal(privacyPolicyUrl(undefined), PANEL_PRIVACY_POLICY_URL);
+    assert.equal(privacyPolicyUrl(""), PANEL_PRIVACY_POLICY_URL);
+    assert.equal(privacyPolicyUrl("   "), PANEL_PRIVACY_POLICY_URL);
+  });
+
+  it("uses the configured page, trimmed", () => {
+    assert.equal(
+      privacyPolicyUrl(" https://coach.example/privacidad \n"),
+      "https://coach.example/privacidad",
+    );
   });
 });
 

@@ -70,5 +70,7 @@ The Expo `slug` is still the legacy `habbito`: it is tied to the linked EAS
 project (`extra.eas.projectId`), so rename it only together with that project,
 e.g. when moving the app to the coach's own Expo account.
 
-Store listings need the privacy policy URL (`EXPO_PUBLIC_PRIVACY_POLICY_URL`,
-served by the panel at `/privacidad.html`).
+Store listings need the privacy policy URL, the page the panel publishes:
+`https://hokage-web-panel.vercel.app/privacidad.html`. The app links to that
+same page (`PANEL_PRIVACY_POLICY_URL` in `src/config/purchases.ts`); if it moves,
+change it there or set `EXPO_PUBLIC_PRIVACY_POLICY_URL`.
