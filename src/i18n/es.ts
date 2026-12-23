@@ -38,6 +38,8 @@ export default {
     signUp: "Crear cuenta",
     signOut: "Cerrar Sesión",
     createAccount: "Crea tu cuenta",
+    // Registro, bajo «Crear cuenta»; le sigue el enlace settings.privacyPolicy
+    privacyQuestion: "¿Cómo usamos tus datos?",
     haveAccount: "¿Ya tienes una cuenta?",
     noAccount: "¿Aún no tienes una cuenta?",
     signUpLink: "Regístrate",

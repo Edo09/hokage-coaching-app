@@ -38,6 +38,8 @@ export default {
     signUp: "Create Account",
     signOut: "Sign Out",
     createAccount: "Create your account",
+    // Sign-up, under «Create Account»; the settings.privacyPolicy link follows it
+    privacyQuestion: "How do we use your data?",
     haveAccount: "Already have an account?",
     noAccount: "Don't have an account yet?",
     signUpLink: "Sign up",

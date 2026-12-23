@@ -3,8 +3,10 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Linking } from "react-native";
 
 import { Button, Input, Screen } from "@/src/components/ui";
+import { PRIVACY_POLICY_URL } from "@/src/config/purchases";
 import { useAuth } from "@/src/hooks/use-auth";
 import { useColors } from "@/src/theme/colors";
 import { Pressable, Text, View } from "@/src/tw";
@@ -56,7 +58,8 @@ export default function Register() {
   };
 
   return (
-    <Screen keyboard contentContainerClassName="flex-1 justify-center px-6 py-12 gap-0">
+    // flex-grow, not flex-1: on a short screen it scrolls instead of cutting the top off
+    <Screen keyboard contentContainerClassName="flex-grow justify-center px-6 py-8 gap-0">
       <View className="items-center mb-8">
         <Image
           source={require("@/assets/images/app-icon/icon.png")}
@@ -142,6 +145,23 @@ export default function Register() {
           <Button size="lg" onPress={handleRegister} loading={loading} className="mt-2 rounded-2xl">
             {t("auth.signUp")}
           </Button>
+          {/* Before they hand over any data, not only in Configuración later */}
+          <Pressable
+            onPress={() => void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
+            accessibilityRole="link"
+            hitSlop={6}
+            className="items-center active:opacity-70"
+          >
+            <Text className="text-content-tertiary text-[12px] text-center">
+              {t("auth.privacyQuestion")}{" "}
+              <Text
+                className="text-brand-primary font-bold"
+                style={{ textDecorationLine: "underline" }}
+              >
+                {t("settings.privacyPolicy")}
+              </Text>
+            </Text>
+          </Pressable>
           <Pressable
             onPress={() => router.replace("/(auth)/login")}
             accessibilityRole="button"
