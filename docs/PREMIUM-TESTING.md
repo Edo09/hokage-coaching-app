@@ -8,7 +8,7 @@ Related: the design, `docs/superpowers/specs/2026-11-16-premium-subscriptions-de
 
 ## Where things stand (2026-12-23)
 
-The switch `premium_settings.enforced` is **false**, so nobody is locked. The RevenueCat project exists (Test Store only), with its webhook and both function secrets. A monthly test purchase made on a phone (Android 14) reached the server as an active sandbox subscription; a test month lasts 5 minutes. The dev client this checklist uses (a debug build made on 2026-11-24) takes its code, and the Test Store key, from the app server on the PC.
+The switch `premium_settings.enforced` is **false**, so nobody is locked. The RevenueCat project exists (Test Store only), with its webhook and both function secrets. A monthly test purchase made on a phone (Android 14) reached the server as an active sandbox subscription; a test month lasts 5 minutes. Its first two renewals arrived together, about 6 minutes after the first month ended, and the phone and the panel picked them up. The dev client this checklist uses (a debug build made on 2026-11-24) takes its code, and the Test Store key, from the app server on the PC.
 
 | Round | What it checks | What it needs | Possible today |
 |---|---|---|---|
@@ -116,7 +116,7 @@ select received_at, event_type, error from public.revenuecat_events
   where outcome = 'failed' order by received_at desc limit 10;               -- none
 ```
 
-- [ ] **R2.6** Panel: the client's «Membresía» tab shows a card «Suscripción de la tienda» («Activa», the chip «Compra de prueba (sandbox)», the note «Solo lectura: la gestiona la tienda.»), and the «Membresías» page has a line «Suscripción · Activa · …» for that client. «Clientes activos» still counts the active memberships (the switch is off).
+- [x] **R2.6** (passed 2026-12-23) A test month lasts 5 minutes and its renewal can be a few minutes late: until it arrives the panel reads «Vencida», while the server and the app still count the subscription. Panel: the client's «Membresía» tab shows a card «Suscripción de la tienda» («Activa», the chip «Compra de prueba (sandbox)», the note «Solo lectura: la gestiona la tienda.»), and the «Membresías» page has a line «Suscripción · Activa · …» for that client. «Clientes activos» still counts the active memberships (the switch is off).
 - [ ] **R2.7** On two more TEST accounts, buy «Trimestral» and «Anual». *Expect:* the same as R2.3 to R2.6, with the right plan.
 - [ ] **R2.8** On a TEST account with no subscription, open the paywall and close the Test Store's dialog without buying. *Expect:* nothing happens and no error; you stay on the paywall. Then tap «Suscribirme» twice quickly. *Expect:* one dialog and one purchase.
 - [ ] **R2.9** «Restaurar compras» on an account that has a subscription: «Compras restauradas». On one that has none: «No encontramos compras para restaurar».
