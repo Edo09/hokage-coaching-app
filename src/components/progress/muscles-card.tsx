@@ -183,7 +183,7 @@ function WeekList({ week, selected, onToggle, groupName }: ListProps & { week: M
               >
                 {groupName(g)}
               </Text>
-              <View className="h-2.5 flex-1 overflow-hidden rounded-full bg-brand-dark">
+              <View className="h-2.5 flex-1 overflow-hidden rounded-full bg-border">
                 {worked && (
                   <View
                     className="h-full rounded-full bg-brand-primary"
@@ -248,7 +248,7 @@ function VolumeList({ rows, selected, onToggle, groupName }: ListProps & { rows:
               >
                 {groupName(row.group)}
               </Text>
-              <View className="h-2.5 flex-1 overflow-hidden rounded-full bg-brand-dark">
+              <View className="h-2.5 flex-1 overflow-hidden rounded-full bg-border">
                 <View
                   className={weak ? "h-full rounded-full bg-warning" : "h-full rounded-full bg-brand-primary"}
                   style={{ width: `${Math.max(4, (row.sets / max) * 100)}%` }}
