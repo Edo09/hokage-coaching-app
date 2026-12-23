@@ -506,7 +506,7 @@ Known limits: the web build and old app builds cannot sell anything (clients the
 - **Order:** deploy the panel before the app build that offers «Solicitar …» while the switch is off, or the coach would be asked for something the Dashboard does not show (the bell already shows any new notice kind, since stage 0).
 - **Tests and looks:** `npm test` in the panel covers the rules (`src/lib`); the screens were checked in a browser against a fake Supabase (switch off and on, phone and desktop, dark and light), not against a real coach session.
 
-**The payments history** (`public.premium_log`, `supabase/migrations/20261223120000_premium_log.sql`; written 2026-12-23, **not applied to the live database yet**). One row for everything that happens around Premium: when, who, what, and why. Triggers write it, never the app or the panel; the coach reads it in the panel, on «Historial de pagos» (`/payments`) and in a card on each client's Membresía tab. It needs no function deploy and no app build.
+**The payments history** (`public.premium_log`, `supabase/migrations/20261223120000_premium_log.sql`; applied 2026-12-23, and the panel part deployed the same day). One row for everything that happens around Premium: when, who, what, and why. Triggers write it, never the app or the panel; the coach reads it in the panel, on «Historial de pagos» (`/payments`) and in a card on each client's Membresía tab. It needs no function deploy and no app build.
 
 | Written when | Kinds |
 |---|---|

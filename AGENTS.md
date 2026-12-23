@@ -124,8 +124,7 @@ What this means when working here:
   an hourly `pg_cron` job, `premium-log-clock`, for what ends by the calendar);
   nobody can edit it, a row that fails never stops a payment, and a deleted
   account keeps its rows without the name. The coach reads it in the panel
-  («Historial de pagos» and each client's Membresía tab). Written 2026-12-23,
-  **not applied to the live database yet**. See
+  («Historial de pagos» and each client's Membresía tab). Applied 2026-12-23. See
   `docs/ADMIN_WEB_DB_CONNECTION.md` §6.7.
 - Schema source of truth: `supabase/migrations`. Migrations here do not reach
   Zyron's database (and vice versa).

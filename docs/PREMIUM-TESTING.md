@@ -116,7 +116,7 @@ select received_at, event_type, error from public.revenuecat_events
   where outcome = 'failed' order by received_at desc limit 10;               -- none
 ```
 
-  Once the payments history is live, the panel's «Historial de pagos» shows the same without SQL: «Compró una suscripción» with its price and the mark «Prueba», then «Premium activado».
+  The panel's «Historial de pagos» shows the same without SQL: «Compró una suscripción» with its price and the mark «Prueba», then «Premium activado».
 
 - [x] **R2.6** (passed 2026-12-23) A test month lasts 5 minutes and its renewal can be a few minutes late: until it arrives the panel reads «Vencida», while the server and the app still count the subscription. Panel: the client's «Membresía» tab shows a card «Suscripción de la tienda» («Activa», the chip «Compra de prueba (sandbox)», the note «Solo lectura: la gestiona la tienda.»), and the «Membresías» page has a line «Suscripción · Activa · …» for that client. «Clientes activos» still counts the active memberships (the switch is off).
 - [ ] **R2.7** On two more TEST accounts, buy «Trimestral» and «Anual». *Expect:* the same as R2.3 to R2.6, with the right plan.
