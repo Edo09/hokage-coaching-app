@@ -65,7 +65,9 @@ export function Input({
           placeholderTextColor={colors.contentMuted}
           secureTextEntry={isSecure && !revealed}
           className={cn(
-            "flex-1 text-content-primary h-auto",
+            // min-w-0: a web <input> won't shrink below its own width without it,
+            // and pushed the eye out of the field on phone-sized screens
+            "flex-1 min-w-0 text-content-primary h-auto",
             lg ? "py-5 text-xl" : "py-3 text-base",
             className
           )}

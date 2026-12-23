@@ -62,7 +62,7 @@ export default {
     offlineLogin: "You need an internet connection to sign in",
     showPassword: "Show password",
     hidePassword: "Hide password",
-    enterPassword: "Enter your password",
+    enterPassword: "Your password", // short: the eye takes room on phones
     forgotPasswordHint: "Forgot your password? Ask your coach for a new one.",
   },
 

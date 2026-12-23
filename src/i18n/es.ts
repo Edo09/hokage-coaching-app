@@ -62,7 +62,7 @@ export default {
     offlineLogin: "Necesitas conexión a internet para iniciar sesión",
     showPassword: "Mostrar contraseña",
     hidePassword: "Ocultar contraseña",
-    enterPassword: "Introduce tu contraseña",
+    enterPassword: "Tu contraseña", // corto: el ojito le quita sitio en teléfonos
     forgotPasswordHint: "¿Olvidaste tu contraseña? Pídele a tu coach una nueva.",
   },
 
