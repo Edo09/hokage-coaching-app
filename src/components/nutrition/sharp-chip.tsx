@@ -18,7 +18,7 @@ export function SharpChip({ tone, icon, children }: { tone: SharpChipTone; icon?
 
   if (tone === "solid") {
     return (
-      <Skewed deg={-10} className="self-start bg-brand-primary px-2 py-[3px]" contentClassName="gap-1">
+      <Skewed className="self-start px-2 py-[3px]" fillClassName="bg-brand-primary" contentClassName="gap-1">
         {icon && <Ionicons name={icon} size={10} color={colors.white} />}
         <CapsLabel size={8.5} em={0.08} className="font-extrabold" style={{ color: colors.white }}>
           {children}

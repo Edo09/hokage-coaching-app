@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 
+import { SkewFill } from "@/src/components/ui/poster";
 import { Spinner } from "@/src/components/ui/spinner";
 import { PressableScale } from "@/src/lib/motion";
 import { useColors } from "@/src/theme/colors";
@@ -23,11 +24,7 @@ type SkewButtonProps = {
 
 /**
  * Dojo Poster primary button: red block, skewX(-10°), sharp corners,
- * counter-skewed caps label. Disabled = opacity 0.45 (README).
- *
- * The skew lives on a nested View, NOT on the PressableScale: its animated
- * press style owns `transform`, and a transform in the style prop would be
- * silently replaced by the scale animation.
+ * upright caps label. Disabled = opacity 0.45 (README).
  */
 export function SkewButton({
   onPress,
@@ -55,17 +52,14 @@ export function SkewButton({
       className={className}
     >
       <View
-        className={cn("bg-brand-primary", disabled && "opacity-45")}
+        className={cn(disabled && "opacity-45")}
         style={{
-          transform: [{ skewX: "-10deg" }],
           paddingVertical: compact ? 10 : 12,
           paddingHorizontal: compact ? 14 : 20,
         }}
       >
-        <View
-          className="flex-row items-center justify-center gap-2"
-          style={{ transform: [{ skewX: "10deg" }] }}
-        >
+        <SkewFill className="bg-brand-primary" />
+        <View className="flex-row items-center justify-center gap-2">
           {loading ? (
             <Spinner color="white" />
           ) : (

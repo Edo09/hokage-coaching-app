@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { MEAL_ICON } from "@/src/components/nutrition/meal-icons";
 import { SharpChip } from "@/src/components/nutrition/sharp-chip";
 import { StatusBox, type StatusBoxState } from "@/src/components/nutrition/status-box";
-import { CapsLabel, PosterText, SkewButton } from "@/src/components/ui";
+import { CapsLabel, PosterText, SkewButton, SkewFill } from "@/src/components/ui";
 import { useRegistrationPhotoUri } from "@/src/lib/photo-queue";
 import { useColors } from "@/src/theme/colors";
 import { Pressable, Text, View } from "@/src/tw";
@@ -139,7 +139,9 @@ function OpenCard({ item, name, isNext, day, cycling, popKey, onRegister }: Prop
         <View className="gap-1.5">
           {foods.map((f) => (
             <View key={f.id} className="flex-row items-center gap-2">
-              <View className="h-[5px] w-[5px] bg-brand-primary" style={{ transform: [{ skewX: "-10deg" }] }} />
+              <View className="h-[5px] w-[5px]">
+                <SkewFill className="bg-brand-primary" />
+              </View>
               <Text className="flex-1 text-[13px] text-content-primary">{f.name}</Text>
             </View>
           ))}

@@ -8,6 +8,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
+import { SkewFill } from "@/src/components/ui/poster";
 import { DUR, EASE_OUT } from "@/src/lib/motion";
 import { useColors } from "@/src/theme/colors";
 import { Pressable, View } from "@/src/tw";
@@ -28,7 +29,6 @@ type Props = {
   className?: string;
 };
 
-const SKEW = "-10deg";
 const BADGE_ON_BLOCK = "rgba(0, 0, 0, 0.25)";
 
 // Dojo Poster segmented control: bordered track (radius 10–12), active
@@ -36,7 +36,6 @@ const BADGE_ON_BLOCK = "rgba(0, 0, 0, 0.25)";
 // rectangles. The block slides to the picked segment, so the press answers
 // at once while the content below swaps.
 export function SegmentedControl({ segments, value, onChange, className }: Props) {
-  const colors = useColors();
   const activeIndex = segments.findIndex((s) => s.key === value);
   // Inner row width; 0 until measured. Until then the active segment paints
   // its own block, so the first frame is never missing its active state.
@@ -54,7 +53,7 @@ export function SegmentedControl({ segments, value, onChange, className }: Props
   }, [activeIndex, slides, pos]);
 
   const blockStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: pos.get() * segmentWidth }, { skewX: SKEW }],
+    transform: [{ translateX: pos.get() * segmentWidth }],
   }));
 
   return (
@@ -71,11 +70,12 @@ export function SegmentedControl({ segments, value, onChange, className }: Props
                 bottom: 0,
                 left: 0,
                 width: segmentWidth,
-                backgroundColor: colors.brandPrimary,
               },
               blockStyle,
             ]}
-          />
+          >
+            <SkewFill className="bg-brand-primary" />
+          </Animated.View>
         )}
         {segments.map((seg, index) => (
           <SegmentButton
@@ -140,13 +140,10 @@ function SegmentButton({
       onPress={onPress}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
-      className={cn("flex-1 py-2.5", ownBlock && "bg-brand-primary")}
-      style={ownBlock ? { transform: [{ skewX: SKEW }] } : undefined}
+      className="flex-1 py-2.5"
     >
-      <View
-        className="flex-row items-center justify-center gap-1.5"
-        style={ownBlock ? { transform: [{ skewX: "10deg" }] } : undefined}
-      >
+      {ownBlock && <SkewFill className="bg-brand-primary" />}
+      <View className="flex-row items-center justify-center gap-1.5">
         <AnimatedText
           className="font-extrabold uppercase"
           style={[{ fontSize: 10.5, letterSpacing: 1 }, labelStyle]}

@@ -1,36 +1,63 @@
 import React from "react";
-import type { StyleProp, TextStyle, ViewStyle } from "react-native";
+import { Platform, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 
 import { useColors } from "@/src/theme/colors";
 import { Text, View } from "@/src/tw";
 import { cn } from "@/src/utils/cn";
+import { skewTransforms } from "@/src/utils/lean";
 
 /* Dojo Poster primitives — the skew/caps/dash language shared by every
    redesigned screen. Values from the design handoff README (exact). */
 
+type SkewFillProps = {
+  /** Skew angle in degrees (negative = leaning forward). */
+  deg?: number;
+  /** How the block looks: background, border. */
+  className?: string;
+  style?: StyleProp<ViewStyle>;
+};
+
+/**
+ * A skewed block that fills its parent. It goes first, so what comes after
+ * sits on it, upright. Always skew with this: Android draws no `skewX` (the
+ * block comes out straight), so there two views add up to the same shape.
+ * Buttons/segments/badges: -10°, FAB/day markers: -8°, chart bars: -6°.
+ */
+export function SkewFill({ deg = -10, className, style }: SkewFillProps) {
+  if (Platform.OS !== "android") {
+    return (
+      <View
+        className={cn("absolute inset-0", className)}
+        style={[style, { transform: [{ skewX: `${deg}deg` }] }]}
+      />
+    );
+  }
+  const { outer, inner } = skewTransforms(deg);
+  return (
+    <View className="absolute inset-0" style={{ transform: outer }}>
+      <View className={cn("flex-1", className)} style={[style, { transform: inner }]} />
+    </View>
+  );
+}
+
 type SkewedProps = {
   /** Skew angle in degrees (negative = leaning forward). */
   deg?: number;
+  /** Size, padding and place of the whole piece. */
   className?: string;
-  style?: StyleProp<ViewStyle>;
-  /** Layout style for the counter-skewed inner wrapper. */
+  /** How the skewed block looks: background, border. */
+  fillClassName?: string;
+  /** Layout style for the upright content. */
   contentClassName?: string;
   children: React.ReactNode;
 };
 
-/**
- * Skewed block with counter-skewed content so text/icons stay upright.
- * Buttons/segments/badges: -10°, FAB/day markers: -8°, chart bars: -6°.
- */
-export function Skewed({ deg = -10, className, style, contentClassName, children }: SkewedProps) {
+/** Skewed block with its text/icons upright on it. */
+export function Skewed({ deg, className, fillClassName, contentClassName, children }: SkewedProps) {
   return (
-    <View className={className} style={[{ transform: [{ skewX: `${deg}deg` }] }, style]}>
-      <View
-        className={cn("flex-row items-center justify-center", contentClassName)}
-        style={{ transform: [{ skewX: `${-deg}deg` }] }}
-      >
-        {children}
-      </View>
+    <View className={className}>
+      <SkewFill deg={deg} className={fillClassName} />
+      <View className={cn("flex-row items-center justify-center", contentClassName)}>{children}</View>
     </View>
   );
 }

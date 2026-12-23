@@ -10,7 +10,7 @@ import {
 } from "react-native-reanimated";
 
 import { DemoMedia } from "@/src/components/program/demo-media";
-import { CapsLabel, PosterText } from "@/src/components/ui";
+import { CapsLabel, PosterText, SkewFill } from "@/src/components/ui";
 import { useProgram } from "@/src/hooks/use-program";
 import { useProgramLogging } from "@/src/hooks/use-program-logging";
 import { checkCard, type CheckCardState, useCheckCard } from "@/src/lib/check-card";
@@ -284,14 +284,9 @@ function SingleCard({
       <View className="flex-row items-center gap-2 pl-[34px]">
         <View className="flex-1 flex-row gap-1">
           {day.program_exercises.map((e) => (
-            <View
-              key={e.id}
-              className="h-1.5 flex-1"
-              style={{
-                backgroundColor: isDone(e.id) ? colors.success : colors.border,
-                transform: [{ skewX: "-8deg" }],
-              }}
-            />
+            <View key={e.id} className="h-1.5 flex-1">
+              <SkewFill deg={-8} style={{ backgroundColor: isDone(e.id) ? colors.success : colors.border }} />
+            </View>
           ))}
         </View>
         <Text className="text-[12px] font-bold text-content-secondary" style={TABULAR}>
@@ -579,12 +574,9 @@ function NextButton({ label, onPress }: { label: string; onPress: () => void }) 
   const colors = useColors();
   return (
     <PressableScale onPress={onPress} accessibilityRole="button" className="w-full">
-      {/* Skew on a nested view: PressableScale's press style owns `transform`. */}
-      <View className="bg-brand-primary px-4 py-3" style={{ transform: [{ skewX: "-10deg" }] }}>
-        <View
-          className="flex-row items-center justify-center gap-1.5"
-          style={{ transform: [{ skewX: "10deg" }] }}
-        >
+      <View className="px-4 py-3">
+        <SkewFill className="bg-brand-primary" />
+        <View className="flex-row items-center justify-center gap-1.5">
           <Text
             className="shrink text-center text-[12px] font-extrabold uppercase text-white"
             style={{ letterSpacing: 1.2 }}

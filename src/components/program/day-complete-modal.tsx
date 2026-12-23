@@ -14,7 +14,7 @@ import {
 } from "react-native-reanimated";
 
 import { type DrawnGroup, GROUP_SLUGS, NON_MUSCLE } from "@/src/components/progress/muscle-heat-map";
-import { Burst, Button, CapsLabel, Card, PosterText, SkewButton } from "@/src/components/ui";
+import { Burst, Button, CapsLabel, Card, PosterText, SkewButton, SkewFill } from "@/src/components/ui";
 import { useAuth } from "@/src/hooks/use-auth";
 import { useCoach } from "@/src/hooks/use-coach";
 import { useProfile } from "@/src/hooks/use-profile";
@@ -299,14 +299,9 @@ export function DayCompleteModal({ day: celebration, openId, visible, onClose }:
                 </Text>
                 <View className="flex-row gap-1.5 px-1">
                   {doneFlags.map((done, i) => (
-                    <View
-                      key={days[i].id}
-                      className="h-2 flex-1"
-                      style={{
-                        backgroundColor: done ? colors.brandPrimary : colors.border,
-                        transform: [{ skewX: "-8deg" }],
-                      }}
-                    />
+                    <View key={days[i].id} className="h-2 flex-1">
+                      <SkewFill deg={-8} style={{ backgroundColor: done ? colors.brandPrimary : colors.border }} />
+                    </View>
                   ))}
                 </View>
                 <Text className="text-[13px] text-content-tertiary">{nextLine}</Text>
@@ -390,7 +385,11 @@ function Stat({ value, label }: { value: string; label: string }) {
 
 /** Hairline between stats, leaning with the rest of the poster language. */
 function Rule() {
-  return <View className="w-px bg-border" style={{ transform: [{ skewX: "-10deg" }] }} />;
+  return (
+    <View className="w-px">
+      <SkewFill className="bg-border" />
+    </View>
+  );
 }
 
 /** Front and back figures with the day's muscle groups inked in. */

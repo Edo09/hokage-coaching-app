@@ -7,7 +7,6 @@ import { usePop } from "@/src/lib/motion";
 import { useColors } from "@/src/theme/colors";
 import { View } from "@/src/tw";
 import { AnimatedView } from "@/src/tw/animated";
-import { cn } from "@/src/utils/cn";
 
 export type StatusBoxState = "pending" | "next" | "plan" | "other" | "skipped";
 
@@ -24,8 +23,8 @@ const LOOK: Record<StatusBoxState, string> = {
  * outline for «Siguiente», red ✓ from the plan, grey ⇄ for «otra comida», grey
  * – for «No la comí». When `popKey` grows (the client just saved this meal)
  * it pops like Programa's check, with its burst and haptic; «No la comí»
- * never pops. The pop scale, the burst and the skew sit on separate views:
- * the last `transform` would win otherwise.
+ * never pops. The pop scale and the burst sit on separate views: the last
+ * `transform` would win otherwise.
  */
 export function StatusBox({ state, popKey }: { state: StatusBoxState; popKey: number }) {
   const colors = useColors();
@@ -44,7 +43,7 @@ export function StatusBox({ state, popKey }: { state: StatusBoxState; popKey: nu
     <View className="h-[26px] w-[26px] justify-center">
       <Burst play={pops ? popKey : 0} from={15} to={27} colors={[colors.brandPrimary, colors.contentPrimary]} />
       <AnimatedView style={check.style}>
-        <Skewed deg={-8} className={cn("h-[26px] w-[26px] justify-center", LOOK[state])}>
+        <Skewed deg={-8} className="h-[26px] w-[26px] justify-center" fillClassName={LOOK[state]}>
           {state === "plan" && <Ionicons name="checkmark" size={14} color={colors.white} />}
           {state === "other" && <Ionicons name="swap-horizontal" size={13} color={colors.contentSecondary} />}
           {state === "skipped" && <Ionicons name="remove" size={14} color={colors.contentMuted} />}

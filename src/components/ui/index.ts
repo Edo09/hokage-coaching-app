@@ -5,7 +5,7 @@ export { Button } from "./button";
 export { Card } from "./card";
 export { Chip } from "./chip";
 export { HeaderPanel } from "./header-panel";
-export { CapsLabel, DashLabel, PosterText, Skewed } from "./poster";
+export { CapsLabel, DashLabel, PosterText, Skewed, SkewFill } from "./poster";
 export { SkewButton } from "./skew-button";
 export { TabHeader } from "./tab-header";
 export { ConfirmDialog } from "./dialog";

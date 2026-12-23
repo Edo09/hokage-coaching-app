@@ -148,7 +148,7 @@ export function ProgramHomeCard({ program, notStarted, onPress }: Props) {
 
           {/* Badge + week */}
           <View pointerEvents="none" className="flex-row items-center justify-between">
-            <Skewed deg={-10} className="bg-brand-primary px-2.5 py-1" contentClassName="gap-1">
+            <Skewed className="px-2.5 py-1" fillClassName="bg-brand-primary" contentClassName="gap-1">
               <Ionicons name="ribbon" size={11} color="#fff" />
               <CapsLabel size={9} em={0.14} style={{ color: "#fff" }}>
                 {t("home.coachProgram")}
@@ -262,7 +262,7 @@ export function ProgramHomeCard({ program, notStarted, onPress }: Props) {
 
           {/* CTA — visual only; taps fall through to the card's tap target. */}
           <View pointerEvents="none">
-            <Skewed deg={-10} className="self-stretch bg-brand-primary py-2.5" contentClassName="gap-2">
+            <Skewed className="self-stretch py-2.5" fillClassName="bg-brand-primary" contentClassName="gap-2">
               <Ionicons name="barbell" size={14} color="#fff" />
               <CapsLabel size={12} em={0.1} style={{ color: "#fff" }}>
                 {cta}
