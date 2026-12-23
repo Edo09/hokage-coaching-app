@@ -2,18 +2,18 @@
 
 For someone who will try Premium by hand: a **client** on a phone and the **coach** in the web panel. Work through it in order and tick the boxes. Every step has an *Expect* line.
 
-**Nobody has run any of this on a device yet.** The *Expect* lines come from the design and the code, not from a run, so a mismatch is either a bug or a mistake in this list. Report it either way (see *What to send back*).
+**On a device, only one purchase has run so far** (R2.3, 2026-12-23). Most *Expect* lines still come from the design and the code, not from a run, so a mismatch is either a bug or a mistake in this list. Report it either way (see *What to send back*).
 
 Related: the design, `docs/superpowers/specs/2026-11-16-premium-subscriptions-design.md`; the server, the switch and the SQL, `docs/ADMIN_WEB_DB_CONNECTION.md` §6.7.
 
 ## Where things stand (2026-12-23)
 
-The switch `premium_settings.enforced` is **false**, so nobody is locked, and there are 0 store subscriptions. The RevenueCat project now exists (Test Store only), with its webhook and both function secrets; a test event answered 200. The dev client this checklist uses (a debug build made on 2026-11-24) takes its code, and the Test Store key, from the app server on the PC.
+The switch `premium_settings.enforced` is **false**, so nobody is locked. The RevenueCat project exists (Test Store only), with its webhook and both function secrets. A monthly test purchase made on a phone (Android 14) reached the server as an active sandbox subscription; a test month lasts 5 minutes. The dev client this checklist uses (a debug build made on 2026-11-24) takes its code, and the Test Store key, from the app server on the PC.
 
 | Round | What it checks | What it needs | Possible today |
 |---|---|---|---|
 | 1 | Asking the coach for a program or a plan, the coach's side of it, and that nothing is locked while the switch is off | the phone build, the panel, the coach's login | yes |
-| 2 | Buying with RevenueCat's Test Store | the Test Store key in `.env.local` (the rest of the setup is done) | yes, with that key |
+| 2 | Buying with RevenueCat's Test Store | set up; the monthly purchase passed, the other steps are open | yes |
 | 3 | The locked screens, buying to unlock, «Sin acceso» in the panel | Round 2, and the owner turning the switch on | no |
 | 4 | The 13 cases of the design, in the Apple and Google sandboxes | store accounts and products, a build on a Play testing track | no |
 
@@ -37,7 +37,7 @@ Not covered at all: iOS (untested, no build), purchases with real money, and the
 ```powershell
 $adb = "C:/Users/Signos/android-toolchain/sdk/platform-tools/adb.exe"
 & $adb devices
-& $adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+& $adb install --user 0 -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 `devices` should list the phone as `device`, not `unauthorized`. If the APK is gone, the owner rebuilds it (about 11 minutes: `npx expo prebuild --platform android`, then `gradlew.bat :app:assembleDebug -PreactNativeArchitectures=arm64-v8a` inside `android/`, with the JDK 17 and Android SDK that live in `C:/Users/Signos/android-toolchain`).
@@ -93,20 +93,20 @@ The switch is off, so every client counts as having access.
 
 ## Round 2: buying with RevenueCat's Test Store
 
-Owner first. The first three were done on 2026-12-23 (test prices: US$9.99, 26.99 and 89.99; the real ones are the coach's to decide):
+Owner first. All four were done on 2026-12-23 (test prices: US$9.99, 26.99 and 89.99; the real ones are the coach's to decide):
 
 - [x] RevenueCat: a project with a Test Store, the products attached to the entitlement `premium_access`, and one offering holding the packages `$rc_monthly`, `$rc_three_month` and `$rc_annual`.
 - [x] Supabase function secrets (`npx supabase@3.1.0 secrets set … --remote=rzgwkwxskrovxnnymxqo`): `REVENUECAT_API_KEY` (the project's secret key, `sk_…`, API version V1) and `REVENUECAT_WEBHOOK_SECRET`.
 - [x] RevenueCat → Integrations → Webhooks: URL `https://rzgwkwxskrovxnnymxqo.supabase.co/functions/v1/revenuecat-webhook`, the same value as `REVENUECAT_WEBHOOK_SECRET` in Authorization, production and sandbox, all apps. «Send test event». *Expect:* 200 and a `TEST` row in `revenuecat_events` with outcome `ignored`.
-- [ ] In the app repo's `.env.local`: `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY=test_…` (the Test Store key; development only, a release build ignores it). Restart `npm start` (add `--clear` if the old value sticks) and reopen the app.
+- [x] In the app repo's `.env.local`: `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY=test_…` (the Test Store key; development only, a release build ignores it). Restart `npm start` (add `--clear` if the old value sticks) and reopen the app.
 
 Then:
 
-- [ ] **R2.1** ⋮ → «Configuración». *Expect:* a card «Suscripción» with «Sin suscripción», «Ver planes» and «Restaurar compras». A dev build shows «Ver planes» even while the switch is off.
+- [ ] **R2.1** ⋮ → «Configuración». *Expect:* a card «Suscripción» with «Sin suscripción», «Ver planes» and «Restaurar compras». A dev build shows «Ver planes» even while the switch is off. (In a dev build a floating gear, the developer menu, can sit over ⋮: drag it aside.)
 - [ ] **R2.2** Tap «Ver planes». *Expect:* «Acceso Premium» with three plans, «Mensual», «Trimestral» and «Anual», each with the Test Store's price (the longer ones also a per-month figure and a saving), «Suscribirme», «Restaurar compras», the renewal text and the links «Términos de uso» and «Política de privacidad».
-- [ ] **R2.3** Pick «Mensual», «Suscribirme», confirm in the Test Store's dialog. *Expect:* «Confirmando tu compra…», then «¡Ya eres Premium!» and «Listo». Success shows only once the server confirms, a few seconds later; after a minute without it the screen says «Tu compra se está procesando» and keeps waiting.
+- [x] **R2.3** (passed 2026-12-23) Pick «Mensual», «Suscribirme», confirm in the Test Store's dialog. *Expect:* «Confirmando tu compra…», then «¡Ya eres Premium!» and «Listo». Success shows only once the server confirms, a few seconds later; after a minute without it the screen says «Tu compra se está procesando» and keeps waiting.
 - [ ] **R2.4** Back in «Configuración». *Expect:* «Suscripción», «Activa», «Se renueva el …», the chip «Compra de prueba (sandbox)» and «Gestionar suscripción».
-- [ ] **R2.5** Owner, SQL: the purchase arrived.
+- [x] **R2.5** (passed 2026-12-23) Owner, SQL: the purchase arrived.
 
 ```sql
 select user_id, status, is_premium, store, environment, access_until, last_synced_at

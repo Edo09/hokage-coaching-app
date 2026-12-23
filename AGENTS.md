@@ -101,8 +101,9 @@ What this means when working here:
   over `get_my_access()`, the `/paywall` route, the request sheet, the empty,
   pending and locked states of the training and nutrition tabs and Home, a
   Settings card, reminders that follow access; `react-native-purchases` behind
-  `src/lib/purchases.ts`, native only), but **no purchase has run on a device**:
-  it needs a development build and
+  `src/lib/purchases.ts`, native only). On 2026-12-23 a monthly Test Store
+  purchase on a phone (dev build) reached `subscriptions`; **no purchase through
+  Apple or Google has run** (no store products yet). A build takes
   `EXPO_PUBLIC_REVENUECAT_IOS_KEY` / `_ANDROID_KEY` per EAS environment (a Test
   Store `test_…` key only in `development`). A subscription that is active and
   set to renew is not locked at its period end (the app counts it for 72 h more
