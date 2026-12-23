@@ -4,13 +4,12 @@ import Svg, { Circle, Defs, G, LinearGradient, Mask, Pattern, Polygon, Rect, Sto
 
 import { useColors } from "@/src/theme/colors";
 import { useThemeScheme } from "@/src/theme/theme-store";
+import { leaningPoints, leanShift } from "@/src/utils/lean";
 
 /** Height of the band, as a share of the window. */
 const BAND_SHARE = 0.62;
 /** Band width along its base, px. */
 const BAND_W = 230;
-/** The header ghost's lean (HeaderPanel: skewX(-18deg)). */
-const LEAN = Math.tan((18 * Math.PI) / 180);
 /** Halftone grid pitch and dot radius, px. */
 const PITCH = 8;
 const DOT_R = 1.5;
@@ -30,14 +29,11 @@ export function ScreentoneBackdrop() {
   const id = useId().replace(/:/g, "");
 
   const h = Math.round(height * BAND_SHARE);
-  const shift = LEAN * h;
-  // Leaning "/" like skewX(-18deg): the top edge sits `shift` to the right.
-  const points = `${-24 + shift},0 ${BAND_W + shift},0 ${BAND_W},${h} -24,${h}`;
 
   return (
     <Svg
       pointerEvents="none"
-      width={BAND_W + shift + 8}
+      width={BAND_W + leanShift(h) + 8}
       height={h}
       style={{ position: "absolute", left: 0, bottom: 0 }}
     >
@@ -55,7 +51,7 @@ export function ScreentoneBackdrop() {
         </Mask>
       </Defs>
       <G mask={`url(#${id}-mask)`} opacity={scheme === "dark" ? 0.34 : 0.2}>
-        <Polygon points={points} fill={`url(#${id}-dots)`} />
+        <Polygon points={leaningPoints(-24, BAND_W, h)} fill={`url(#${id}-dots)`} />
       </G>
     </Svg>
   );
