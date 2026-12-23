@@ -116,6 +116,8 @@ select received_at, event_type, error from public.revenuecat_events
   where outcome = 'failed' order by received_at desc limit 10;               -- none
 ```
 
+  Once the payments history is live, the panel's «Historial de pagos» shows the same without SQL: «Compró una suscripción» with its price and the mark «Prueba», then «Premium activado».
+
 - [x] **R2.6** (passed 2026-12-23) A test month lasts 5 minutes and its renewal can be a few minutes late: until it arrives the panel reads «Vencida», while the server and the app still count the subscription. Panel: the client's «Membresía» tab shows a card «Suscripción de la tienda» («Activa», the chip «Compra de prueba (sandbox)», the note «Solo lectura: la gestiona la tienda.»), and the «Membresías» page has a line «Suscripción · Activa · …» for that client. «Clientes activos» still counts the active memberships (the switch is off).
 - [ ] **R2.7** On two more TEST accounts, buy «Trimestral» and «Anual». *Expect:* the same as R2.3 to R2.6, with the right plan.
 - [ ] **R2.8** On a TEST account with no subscription, open the paywall and close the Test Store's dialog without buying. *Expect:* nothing happens and no error; you stay on the paywall. Then tap «Suscribirme» twice quickly. *Expect:* one dialog and one purchase.
@@ -182,6 +184,7 @@ select kind, status, count(*) from public.content_requests group by 1, 2;    -- 
 ```
 
 - [ ] If Round 3 ran and it was not the go-live: `select enforced from public.premium_settings;` is `false` again.
+- [ ] The payments history keeps the rows of a deleted account, as «Cuenta eliminada», and the panel cannot erase them. To leave none from the tests (owner, SQL): `delete from public.premium_log where data ->> 'environment' = 'sandbox';` and, for a TEST client's memberships, `where client_id = '<their id>'`.
 - [ ] Test Store purchases and the stores' sandbox subscriptions need no clean-up (the sandbox ones stop renewing by themselves).
 
 ## What to send back

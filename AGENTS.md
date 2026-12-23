@@ -118,6 +118,15 @@ What this means when working here:
   membership, «Dar acceso ahora»; no server change, and while the switch is off
   it looks and counts as before: `docs/ADMIN_WEB_DB_CONNECTION.md` §6.7).
   Design: `docs/superpowers/specs/2026-11-16-premium-subscriptions-design.md`.
+- Payments history: `premium_log` keeps one row for every purchase, renewal,
+  cancellation, refund, failed charge and membership change, for each time a
+  client's Premium turns on or off, and for the switch. Triggers write it (and
+  an hourly `pg_cron` job, `premium-log-clock`, for what ends by the calendar);
+  nobody can edit it, a row that fails never stops a payment, and a deleted
+  account keeps its rows without the name. The coach reads it in the panel
+  («Historial de pagos» and each client's Membresía tab). Written 2026-12-23,
+  **not applied to the live database yet**. See
+  `docs/ADMIN_WEB_DB_CONNECTION.md` §6.7.
 - Schema source of truth: `supabase/migrations`. Migrations here do not reach
   Zyron's database (and vice versa).
 - `supabase/scripts/convert_shared_db_to_hokage_only.sql` was a one-off, already

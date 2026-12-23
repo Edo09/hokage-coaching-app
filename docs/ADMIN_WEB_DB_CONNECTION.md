@@ -134,6 +134,7 @@ Once signed in as the coach, `is_coach()` is true and these additive **permissiv
 | `meal_items` | full CRUD on **all** | CRUD **own** — read-only if parent meal is assigned |
 | `workout_logs` | read (+ CRUD) on **all** | CRUD **own** |
 | `memberships` | full CRUD on **all** | read **own** only |
+| `premium_log` | read **all**; nobody writes it (§6.7, the payments history) | nothing |
 
 The client read-only rule is enforced by **restrictive** policies that AND onto the client's self-policies; the coach is explicitly exempt (`is_coach() OR ...`). So the coach can always edit an assigned plan; the client cannot.
 
@@ -448,6 +449,8 @@ Setup, in this order (the owner):
 # 2. Apply the migrations (the access one, then requests and locks), each with:
 supabase db query --remote=rzgwkwxskrovxnnymxqo --yes -f supabase/migrations/20261123120000_premium_access.sql
 supabase db query --remote=rzgwkwxskrovxnnymxqo --yes -f supabase/migrations/20261123130000_premium_requests_and_locks.sql
+#    and the payments history, before the panel version that shows it:
+supabase db query --remote=rzgwkwxskrovxnnymxqo --yes -f supabase/migrations/20261223120000_premium_log.sql
 # 3. Deploy: a push to main runs .github/workflows/deploy-functions.yml (both functions
 #    answer 503 until their secrets exist; the webhook never touches the database before that).
 # 4. The secrets:
@@ -481,9 +484,10 @@ select received_at, event_type, error from public.revenuecat_events where outcom
 select user_id, status, is_premium, store, environment, access_until, last_synced_at
   from public.subscriptions order by last_synced_at desc limit 10;
 select kind, status, count(*) from public.content_requests group by 1, 2;
+select at, client_name, kind, data from public.premium_log order by at desc, id desc limit 20;
 ```
 
-Tests: `npm test` covers the pure modules and the handlers (`src/utils/revenuecat*.test.ts`, `secret.test.ts`, `subscription-sync.test.ts`). `supabase/scripts/smoke_premium.sql` covers the SQL (expects «SMOKE OK: premium; nothing was saved»); it runs after the two migrations, or before them as a rehearsal: put the two migrations and the script, in that order, between `begin;` and `rollback;` (dropping each migration's own `begin;` and `commit;`) and run the file with `supabase db query --remote=<ref> --yes -f`; the script's final error rolls everything back. `smoke_plan_pushes.sql` and `smoke_meal_registrations.sql` must still pass with the migrations in place.
+Tests: `npm test` covers the pure modules and the handlers (`src/utils/revenuecat*.test.ts`, `secret.test.ts`, `subscription-sync.test.ts`). `supabase/scripts/smoke_premium.sql` covers the SQL (expects «SMOKE OK: premium; nothing was saved»); it runs after the two migrations, or before them as a rehearsal: put the two migrations and the script, in that order, between `begin;` and `rollback;` (dropping each migration's own `begin;` and `commit;`) and run the file with `supabase db query --remote=<ref> --yes -f`; the script's final error rolls everything back. `smoke_plan_pushes.sql` and `smoke_meal_registrations.sql` must still pass with the migrations in place. `smoke_premium_log.sql` covers the payments history the same way («SMOKE OK: premium log; nothing was saved»).
 
 Known limits: the web build and old app builds cannot sell anything (clients there keep access only through a membership); `sync-subscription` is limited to one call per user every 10 seconds (`subscription_sync_slots`); many throwaway accounts could still add up, since sign-up is open, and Supabase Auth's own sign-up limits are the bound.
 
@@ -501,6 +505,25 @@ Known limits: the web build and old app builds cannot sell anything (clients the
 - **While the switch is off the panel looks and counts as before.** `coach_client_access()` then says `has_access = true` for every client and `being_coached` is the old membership rule, so «Sin acceso» never shows (a client with no membership and no subscription is not locked: `source` is null, not `has_access`), «Clientes activos» stays the active memberships (using `being_coached` would also count the clients with no membership: 3 instead of 1 on 2026-11-24), and the attention rules, which do use `being_coached`, are the old ones. A request or a subscription row shows when it exists. Once the switch is on, «Clientes activos» counts the clients with access.
 - **Order:** deploy the panel before the app build that offers «Solicitar …» while the switch is off, or the coach would be asked for something the Dashboard does not show (the bell already shows any new notice kind, since stage 0).
 - **Tests and looks:** `npm test` in the panel covers the rules (`src/lib`); the screens were checked in a browser against a fake Supabase (switch off and on, phone and desktop, dark and light), not against a real coach session.
+
+**The payments history** (`public.premium_log`, `supabase/migrations/20261223120000_premium_log.sql`; written 2026-12-23, **not applied to the live database yet**). One row for everything that happens around Premium: when, who, what, and why. Triggers write it, never the app or the panel; the coach reads it in the panel, on «Historial de pagos» (`/payments`) and in a card on each client's Membresía tab. It needs no function deploy and no app build.
+
+| Written when | Kinds |
+|---|---|
+| RevenueCat's webhook stores an event, and again when it finishes with it (same row, by event id) | `purchase`, `renewal`, `one_time_purchase`, `cancellation`, `uncancellation`, `refund`, `refund_reversed`, `billing_issue`, `expiration`, `product_change`, `paused`, `extended`, `transfer`, `temporary_grant`, `store_other` (a type nobody knew yet, by its name) |
+| a membership is created, changed or deleted | `membership_created`, `_renewed`, `_updated`, `_paused`, `_resumed`, `_cancelled`, `_ended`, `_deleted` |
+| a client's access really changes, by `premium_source_for()`: with two sources it stays on until both end | `premium_on`, `premium_off` |
+| the switch changes | `enforcement_on`, `enforcement_off` |
+| every hour, for what ends by the calendar and touches no row (`log_premium_clock()`, cron job `premium-log-clock`) | `membership_ended` with `by = clock`, and the `premium_off` that goes with it |
+
+- **It never gets in the way.** A row that cannot be written raises a warning (search the Postgres logs for `premium_log:`) and the purchase, the membership or the deleted account goes through all the same.
+- **Nobody edits it** through the API, the coach and the service role included. Only SQL as the owner can.
+- **A deleted account** keeps its rows and loses its name (`client_name` becomes null, the panel says «Cuenta eliminada»), because the privacy page promises the client's data goes with the account. A store that keeps charging someone who deleted their account shows as exactly that.
+- **`data`** holds the details of each kind: for the store, `amount` and `currency` as the client paid them, `product_id`, `store`, `reason`, `ends_at` and `outcome` (`failed` comes with `error`); for a membership, its terms, `by` (coach, server, clock) and `before` with only what changed, never the coach's private notes. `environment = sandbox` is a test purchase: the panel marks it «Prueba».
+- **`premium_on` / `premium_off` are about the client, whatever the switch says.** While it is off nobody loses access, and the panel says so above the list.
+- **The first run** copies the store events already in `revenuecat_events` and notes who has Premium at that moment (`initial: true`). Running the migration again adds nothing.
+- **Not in it:** a purchase the client abandons or whose payment is refused in the store's own sheet (nobody tells the server), and what the stores pay out (RevenueCat's and the stores' reports).
+- **Wording** is the panel's (`src/lib/payment-log.ts`, tested). It shows a kind it does not know as «Movimiento», so a migration with a new kind can go first; the panel's own list of kinds must then follow, or the filters miss it.
 
 ## 7. Security Checklist
 
@@ -530,7 +553,7 @@ Source of truth: **`supabase/migrations/20260707120000_coaching_platform.sql`** 
 
 **Membership table** — `public.memberships`: `client_id`, `coach_id`, `plan_name`, `status` (`active`/`expired`/`paused`/`cancelled`), `price`, `currency`, `started_at`, `expires_at`, `notes`.
 
-**Premium** (§6.7) — `public.premium_settings` (the switch: `enforced`, default false), `public.subscriptions` (one row per user: `product_id`, `store`, `environment`, `status` active/cancelled/billing_issue/expired, `is_premium`, `will_renew`, `access_until`, `last_synced_at`; written only by the Edge Functions, read by its owner and the coach), `public.revenuecat_events` (every webhook delivery once; server-only), `public.subscription_sync_slots` (the `sync-subscription` cooldown, one row per user; server-only) and `public.content_requests` («Solicitar programa» / «Solicitar Plan de nutrición»: `kind` program/nutrition_plan, `status` pending/fulfilled/dismissed, `note`; made through `request_content()` and closed when the content is assigned).
+**Premium** (§6.7) — `public.premium_settings` (the switch: `enforced`, default false), `public.subscriptions` (one row per user: `product_id`, `store`, `environment`, `status` active/cancelled/billing_issue/expired, `is_premium`, `will_renew`, `access_until`, `last_synced_at`; written only by the Edge Functions, read by its owner and the coach), `public.revenuecat_events` (every webhook delivery once; server-only), `public.subscription_sync_slots` (the `sync-subscription` cooldown, one row per user; server-only) `public.content_requests` («Solicitar programa» / «Solicitar Plan de nutrición»: `kind` program/nutrition_plan, `status` pending/fulfilled/dismissed, `note`; made through `request_content()` and closed when the content is assigned) and `public.premium_log` (the payments history: `at`, `client_id` with no foreign key, `client_name`, `kind`, `data`, `event_id`; written by triggers, read by the coach).
 
 **Exercise catalog** — `public.exercises`: `id`, `name` (case-insensitively unique), `video_url`, `body_part_id` (→ `bodyparts.id`), `created_at`, `updated_at`. Coach-writable only (`is_coach()`), readable by everyone. `routine_exercises.exercise_id` (→ `exercises.id`, `not null`, `on delete restrict`) replaced the old per-row `name`/`video_url` text columns — those are gone after the cleanup migration ran.
 
