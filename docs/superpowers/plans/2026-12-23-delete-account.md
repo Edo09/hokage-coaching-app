@@ -89,5 +89,5 @@
 
 ### Task 6: After the owner's yes
 
-- [ ] Commit this plan's files and hunks, check `git log origin/main..HEAD`, push; the function deploys and Vercel publishes. Then the panel.
-- [ ] A test account of the owner's, end to end on the live project.
+- [x] Commit this plan's files and hunks, check `git log origin/main..HEAD`, push; the function deploys and Vercel publishes. Then the panel.
+- [x] A test account of the owner's, end to end on the live project. Ran on 2026-12-28 on the web version, with a client that had a membership, a nutrition plan and one meal with its photo: the account, its 79 rows in 11 tables, its session and the photo are gone; `premium_log` keeps its row, plus `membership_deleted` and `premium_off`, all without the name; every other client's rows and files are the same as before. Not run on a phone yet.
