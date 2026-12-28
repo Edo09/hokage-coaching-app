@@ -136,7 +136,11 @@ Once signed in as the coach, `is_coach()` is true and these additive **permissiv
 | `memberships` | full CRUD on **all** | read **own** only |
 | `premium_log` | read **all**; nobody writes it (§6.7, the payments history) | nothing |
 
-The client read-only rule is enforced by **restrictive** policies that AND onto the client's self-policies; the coach is explicitly exempt (`is_coach() OR ...`). So the coach can always edit an assigned plan; the client cannot.
+The client read-only rule is enforced by **restrictive** policies that AND onto the client's self-policies; the coach is explicitly exempt (`(select public.is_coach()) OR ...`). So the coach can always edit an assigned plan; the client cannot.
+
+**Writing a policy:** write `(select public.is_coach())` and `(select auth.uid())`, never the bare call. Bare, PostgreSQL runs the function again for every row it looks at; inside a `select` it runs once per query, and the answer is the same. In a copy with a year of made-up data for 10 clients, the panel's home page took 4.2 s with the bare calls and 0.8 s without them. A function that takes something from the row, such as `is_assigned_meal(meal_id)`, stays as it is.
+
+Migration `20261228210000_policies_ask_once.sql` rewrites the 84 policies that had bare calls. It is not applied to the live database yet (2026-12-28). After touching a policy or adding a table, run `supabase/scripts/smoke_access_rules.sql`: it tries who reads and writes what in every table, and fails if a policy asks once per row.
 
 **Provenance:** a plan is "assigned by the coach" when its `assigned_by` column holds the coach's `profiles.id`. `assigned_by = null` means the client made it themselves. The mobile app uses this to split each list into **"From your coach"** vs **"My own"**.
 
@@ -664,7 +668,7 @@ Source of truth: **`supabase/migrations/20260707120000_coaching_platform.sql`** 
 
 | Function | Purpose |
 |---|---|
-| `is_coach()` | True when the caller's profile role is `coach`. Gates all coach RLS policies. |
+| `is_coach()` | True when the caller's profile role is `coach`. Gates all coach RLS policies, written there as `(select public.is_coach())` (§4). |
 | `is_assigned_routine(uuid)` / `is_assigned_meal(uuid)` | Used by restrictive policies to keep assigned plans read-only for clients. |
 | `guard_role_change()` (trigger `trg_guard_role_change`) | Blocks role changes made through the API (clients cannot self-promote). |
 | `has_premium_access()` / `premium_content_access()` | Premium access for the caller: strict (what the app and `request_content()` ask) / with a 72-hour grace (what the lock policies call). True for everyone while `premium_settings.enforced` is false. |
@@ -689,7 +693,7 @@ Source of truth: **`supabase/migrations/20260707120000_coaching_platform.sql`** 
   ```
 
 - **Pagination** for large client lists — use `.range(from, to)` on the `profiles` query.
-- **Coach-only content later** (announcements): add tables with `is_coach()` write policies + public/`user` read policies, following the same pattern as this migration. (The exercise library described here is already built — see §5 "Manage the exercise catalog" and §8.)
+- **Coach-only content later** (announcements): add tables with `(select public.is_coach())` write policies (§4) + public/`user` read policies, following the same pattern as this migration. (The exercise library described here is already built — see §5 "Manage the exercise catalog" and §8.)
 
 ---
 
