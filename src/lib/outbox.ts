@@ -92,9 +92,13 @@ export async function enqueue(
     // FK-fail once the parent delete lands). The delete itself still goes in:
     // if a crash hit between server insert and queue removal the row exists
     // server-side, and deleting a nonexistent row is a harmless no-op.
+    // A registration with a photo still goes, right before its delete: the
+    // photo is already stored, and the server only deletes one that it saw on a
+    // meal (migration 20261228190000).
     queue = queue.filter(
       (q) =>
         q.userId !== op.userId ||
+        (op.table === "meal_items" && q.payload.photo_path != null) ||
         (q.payload.id !== id &&
           q.payload.meal_id !== id &&
           q.payload.routine_id !== id),

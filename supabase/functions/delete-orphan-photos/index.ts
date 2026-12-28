@@ -1,9 +1,11 @@
-// delete-orphan-photos: removes from Storage the meal photos of accounts that
-// no longer exist. Deleting an account takes its rows with it but not its
-// files, and the privacy page promises both are gone within 30 days.
+// delete-orphan-photos: removes from Storage the meal photos that belong to
+// nobody any more. Those of accounts that no longer exist: deleting one takes
+// its rows with it but not its files, and the privacy page promises both are
+// gone within 30 days. And those that a client took off a meal.
 //
 // Only the database calls it (pg_net), once a day and only while such photos
 // exist: the pg_cron job in migration 20261223180000_delete_orphan_photos.sql.
+// Which ones: 20261228190000_delete_removed_meal_photos.sql.
 // The body is { run }, the row of orphan_photo_runs where the result is noted.
 // It answers 202 at once and works in the background, as estimate-meal does:
 // pg_net stops waiting after a few seconds.

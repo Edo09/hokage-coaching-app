@@ -527,32 +527,39 @@ Known limits: the web build and old app builds cannot sell anything (clients the
 - **Not in it:** a purchase the client abandons or whose payment is refused in the store's own sheet (nobody tells the server), and what the stores pay out (RevenueCat's and the stores' reports).
 - **Wording** is the panel's (`src/lib/payment-log.ts`, tested). It shows a kind it does not know as «Movimiento», so a migration with a new kind can go first; the panel's own list of kinds must then follow, or the filters miss it.
 
-### 6.8 Photos of deleted accounts (`delete-orphan-photos`)
+### 6.8 Leftover meal photos (`delete-orphan-photos`)
 
-A client who deletes their account in the app takes their photos with it (§6.9). An account deleted by hand, in the Supabase dashboard (Authentication → Users), loses its rows by cascade, but not its files, and the privacy page promises that the meal photos go too, all within 30 days of the client's request. So once a day the **database** looks for photos in `meal-photos` whose account no longer exists and has this function remove them. It does not matter who deleted the account or from where, as long as it is gone (a soft delete, `deleteUser(id, true)`, keeps it). The photos follow about a day later at most; when the client asks somebody to do it, deleting the account in time still depends on a person.
+Once a day the **database** looks in `meal-photos` for photos that belong to nobody any more, and has this function remove them for good, of two kinds:
 
-Live since 2026-12-28 (`supabase/migrations/20261223180000_delete_orphan_photos.sql`). The first run, started by hand, removed the 5 photos there were, of 2 deleted accounts; the other 16 stayed.
+- **Of a deleted account,** at the next run. A client who deletes their account in the app takes their photos with it (§6.9). An account deleted by hand, in the Supabase dashboard (Authentication → Users), loses its rows by cascade, but not its files, and the privacy page promises that the meal photos go too, all within 30 days of the client's request. It does not matter who deleted the account or from where, as long as it is gone (a soft delete, `deleteUser(id, true)`, keeps it). When the client asks somebody to do it, deleting the account in time still depends on a person.
+- **That a client took off a meal,** a week later: removed, changed, or its registration undone or deleted. A trigger on `meal_items` notes the photo in `removed_meal_photos` when the change reaches the server, so it works with every version of the app, and a phone without a connection only delays it. The week is there because a deleted file cannot be recovered and the app saves whole registrations: a second device that was offline can put the old photo back on the meal days later, and then it stays.
+
+Deleted accounts: live since 2026-12-28 (`supabase/migrations/20261223180000_delete_orphan_photos.sql`). The first run, started by hand, removed the 5 photos there were, of 2 deleted accounts; the other 16 stayed. Removed photos: **not live yet** (written 2026-12-28, `supabase/migrations/20261228190000_delete_removed_meal_photos.sql` is not applied).
 
 | Body | Returns |
 |---|---|
 | `{ run }`, header `x-database-secret` | `202 { accepted: true }` at once; the result goes to `orphan_photo_runs` |
 
-- **Flow:** the `pg_cron` job `delete-orphan-photos` (08:30 UTC) runs `delete_orphan_meal_photos()`. With nothing to delete it does nothing. Otherwise it notes a run and calls the function through `pg_net`; the function reads the list (`orphan_meal_photos()`), removes the files through the Storage API, 100 at a time, asks for the list again until it is empty, and closes the run (`finish_orphan_photo_run()`). Whatever fails is tried again the next day.
-- **Which photos:** only those in the folder (`<account id>/…`) of an account that is no longer in `auth.users`. A photo no meal shows is still its client's and stays while the account does. One that a meal still shows is never deleted, whatever the accounts say: a deleted account's meals go with it. Never keep anything else in this bucket in a folder named with another uuid (a plan's, a meal's): it would be deleted as a leftover. If no account can be seen at all, that is a fault, and nothing is deleted.
+- **Flow:** the `pg_cron` job `delete-orphan-photos` (08:30 UTC) runs `delete_orphan_meal_photos()`. First it drops the notes of photos that are gone. With nothing to delete that is all. Otherwise it notes a run and calls the function through `pg_net`; the function reads the list (`orphan_meal_photos()`), removes the files through the Storage API, 100 at a time, asks for the list again until it is empty, and closes the run (`finish_orphan_photo_run()`). Whatever fails is tried again the next day.
+- **Which photos:** only those in an account's folder (`<account id>/…`) whose account is no longer in `auth.users`, or that were noted in `removed_meal_photos` more than 7 days ago. One that a meal shows is never deleted, whatever the accounts and the notes say. One that is on no meal and in no note stays: it may be new, with its registration still waiting in a phone. Never keep anything else in this bucket in a folder named with another uuid (a plan's, a meal's): it would be deleted as a leftover. If no account can be seen at all, that is a fault, and nothing is deleted.
+- **What can still stay:** a photo that went up but never got to a meal, mostly because its registration was changed or undone just then. Only the phone knows about it and deletes it itself, once (`src/lib/photo-queue.ts`); if it cannot (the app or the tab was closed just then, or the client signed out), the file stays while the account does. For that, a client may see, and so delete, their own photos that no meal shows (policy «meal photos: users see own unused»): Storage deletes only what the caller may also see, and says nothing when it deletes nothing. The photos removed before the migration are not noted either. The last check below lists both.
+- **Moving `meal_items.photo_path` somewhere else?** The triggers `trg_meal_items_40_photo_upd` and `trg_meal_items_40_photo_del`, `orphan_meal_photos()` and that policy all read it: stop the job and change them together. Emptying the column with the triggers in place notes every photo as removed.
 - **Auth:** deployed with `--no-verify-jwt`, like `estimate-meal`, and with the same secret (`ESTIMATE_MEAL_SECRET`, and `estimate_meal_secret` in Vault); its URL comes from `estimate_meal_url`. So there is nothing new to set once §6.6 is. A request names no photo and no account: whoever had the secret could only start a cleanup that was due anyway.
 - **Nobody is told when it fails.** The day after deleting the account of a client who had photos, look at the last row of `orphan_photo_runs`: it must be from that morning, with `left_over` 0 and no error.
-- **There is no undo.** Storage keeps no copy, and database backups do not contain files. Before anything that takes accounts out and puts them back (a restore, a move to another project), stop the job with `select cron.unschedule('delete-orphan-photos');`; applying the migration again starts it. A photo's link can go on answering from a cache for about an hour.
+- **There is no undo.** Storage keeps no copy, and database backups do not contain files. Before anything that takes accounts or meals out and puts them back (a restore, a move to another project), stop the job with `select cron.unschedule('delete-orphan-photos');`; applying both migrations again, in their order, starts it. A photo's link can go on answering from a cache for about an hour.
 - **Leave object versions off** in this bucket (they are). With them on, Storage would keep every deleted photo as an old version, and each run would end with «N photos are still there».
 
 Setup, in this order:
 
 ```bash
 # 1. Deploy: a push to main runs .github/workflows/deploy-functions.yml.
-# 2. Apply the migration, but not shortly before 08:30 UTC: it starts the daily job, whose first run deletes every orphan there is by then, for good.
+# 2. Apply the migrations, but not shortly before 08:30 UTC: the first one starts the daily job, whose first run deletes every orphan there is by then, for good.
 supabase db query --remote=rzgwkwxskrovxnnymxqo --yes -f supabase/migrations/20261223180000_delete_orphan_photos.sql
-# 3. Check it right away (expects «SMOKE OK: photos of deleted accounts; nothing was saved»).
+supabase db query --remote=rzgwkwxskrovxnnymxqo --yes -f supabase/migrations/20261228190000_delete_removed_meal_photos.sql
+# 3. Check them right away (expects «SMOKE OK: …; nothing was saved» twice).
 #    Anything else: stop the job at once with  select cron.unschedule('delete-orphan-photos');
 supabase db query --remote=rzgwkwxskrovxnnymxqo --yes -f supabase/scripts/smoke_delete_orphan_photos.sql
+supabase db query --remote=rzgwkwxskrovxnnymxqo --yes -f supabase/scripts/smoke_removed_meal_photos.sql
 # 4. Look at what the first run will delete (the first check below).
 ```
 
@@ -560,12 +567,19 @@ Checks:
 
 ```sql
 select * from public.orphan_meal_photos();                                 -- the photos the next run will delete
+select * from public.removed_meal_photos order by removed_at;               -- the notes: each photo goes 7 days after removed_at, and its note the day after
 select * from public.orphan_photo_runs order by id desc limit 5;           -- left_over = 0 and no error: all gone; no finished_at: the function never answered
 select id, status_code, content from net._http_response order by id desc limit 5;  -- the calls' answers, kept for 6 hours
 select public.delete_orphan_meal_photos();                                 -- run it now instead of waiting for the job
+-- Photos on no meal and in no note. Look before deleting: one may still wait for its registration in a phone.
+-- To delete one: insert into public.removed_meal_photos (path, user_id) values ('<name>', '<the account id in it>');
+select o.name, o.created_at from storage.objects o
+ where o.bucket_id = 'meal-photos' and o.created_at < now() - interval '60 days'
+   and not exists (select 1 from public.meal_items m where m.photo_path = o.name)
+   and not exists (select 1 from public.removed_meal_photos r where r.path = o.name);
 ```
 
-Tests: `npm test` covers the function's logic (`src/utils/orphan-photos.test.ts`); the smoke script covers the SQL: which photos, what is sent, what is noted, who may call it.
+Tests: `npm test` covers the function's logic (`src/utils/orphan-photos.test.ts`) and the phone's part (`src/lib/photo-queue.test.ts`, `src/lib/outbox.test.ts`); the two smoke scripts cover the SQL: which photos, what is sent, what is noted, who may call it, and what a client may delete.
 
 ### 6.9 Clients deleting their own account (`delete-account`)
 
@@ -642,7 +656,7 @@ Source of truth: **`supabase/migrations/20260707120000_coaching_platform.sql`** 
 
 **Premium** (§6.7) — `public.premium_settings` (the switch: `enforced`, default false), `public.subscriptions` (one row per user: `product_id`, `store`, `environment`, `status` active/cancelled/billing_issue/expired, `is_premium`, `will_renew`, `access_until`, `last_synced_at`; written only by the Edge Functions, read by its owner and the coach), `public.revenuecat_events` (every webhook delivery once; server-only), `public.subscription_sync_slots` (the `sync-subscription` cooldown, one row per user; server-only) `public.content_requests` («Solicitar programa» / «Solicitar Plan de nutrición»: `kind` program/nutrition_plan, `status` pending/fulfilled/dismissed, `note`; made through `request_content()` and closed when the content is assigned) and `public.premium_log` (the payments history: `at`, `client_id` with no foreign key, `client_name`, `kind`, `data`, `event_id`; written by triggers, read by the coach).
 
-**Photos of deleted accounts** (§6.8) — `public.orphan_photo_runs`: one row for each day that had photos to delete (`found`, `left_over`, `error`, `started_at`, `finished_at`); server-only.
+**Leftover meal photos** (§6.8) — `public.orphan_photo_runs`: one row for each day that had photos to delete (`found`, `left_over`, `error`, `started_at`, `finished_at`). `public.removed_meal_photos`: the photos that a client took off a meal, until a day after they are deleted, a week later (`path`, `user_id`, `removed_at`). Both server-only.
 
 **Exercise catalog** — `public.exercises`: `id`, `name` (case-insensitively unique), `video_url`, `body_part_id` (→ `bodyparts.id`), `created_at`, `updated_at`. Coach-writable only (`is_coach()`), readable by everyone. `routine_exercises.exercise_id` (→ `exercises.id`, `not null`, `on delete restrict`) replaced the old per-row `name`/`video_url` text columns — those are gone after the cleanup migration ran.
 

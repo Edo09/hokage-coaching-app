@@ -134,8 +134,12 @@ begin
   assert (select error from public.orphan_photo_runs where id = v_run.id) = 'Storage is down', '3: and a finished run is not rewritten';
 
   -- ---- 4. Nothing to delete -------------------------------------------------------------
-  -- Every leftover gets its account back, here only: then no photo is an orphan.
+  -- Every leftover gets its account back, here only: then no photo is an orphan. Those
+  -- that clients removed have their own script (smoke_removed_meal_photos.sql).
 
+  if to_regclass('public.removed_meal_photos') is not null then
+    execute 'delete from public.removed_meal_photos';
+  end if;
   insert into auth.users (id, email)
   select distinct split_part(photo, '/', 1)::uuid, 'smoke-' || split_part(photo, '/', 1) || '@example.test'
     from public.orphan_meal_photos() as photo;

@@ -2,8 +2,9 @@
 // `npm test`: node:test on the app sources (see scripts/test-resolve.mjs). The
 // reference above loads Node's types, which this tsconfig leaves out.
 // The real photo queue and supabase-js over a fake network: what «Eliminar mi
-// cuenta» needs from them. A photo that lands after the server has looked for
-// the account's photos would outlive the account.
+// cuenta» needs from them (a photo that lands after the server has looked for
+// the account's photos would outlive the account), and the photos that never
+// reach a registration.
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
 
@@ -14,6 +15,8 @@ const ANA = "11111111-1111-4111-8111-111111111111";
 /** The uploads that reached the network, each waiting for the test to end it. */
 let uploads: { name: string; end: () => void }[] = [];
 const names = () => uploads.map((u) => u.name);
+/** The photos that Storage was asked to delete. */
+let removed: string[] = [];
 const settle = () => new Promise((resolve) => setTimeout(resolve, 25));
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
@@ -21,8 +24,11 @@ const json = (body: unknown) =>
 let queue: typeof import("@/src/lib/photo-queue");
 const realFetch = globalThis.fetch;
 before(async () => {
-  globalThis.fetch = (input) => {
+  globalThis.fetch = (input, init) => {
     const url = String(input instanceof Request ? input.url : input);
+    if (url.endsWith("/storage/v1/object/meal-photos") && init?.method === "DELETE") {
+      removed.push(...JSON.parse(String(init.body)).prefixes);
+    }
     if (url.startsWith("blob:")) return Promise.resolve(new Response(new Uint8Array([1])));
     if (!url.includes("/storage/v1/object/meal-photos/")) return Promise.resolve(json([]));
     return new Promise((resolve) => {
@@ -39,26 +45,61 @@ after(() => {
 });
 
 /** A registration with its photo, as the meal sheet queues it. */
-const add = (name: string) =>
+const add = (name: string, photo = name) =>
   queue.queuePhotoJob({
     userId: ANA,
     registrationId: name,
-    sourceUri: `blob:${name}`,
+    sourceUri: `blob:${photo}`,
     mimeType: "image/jpeg",
-    storagePath: `${ANA}/${name}`,
+    storagePath: `${ANA}/${photo}`,
     container: { id: "meal" } as Meal,
     row: { id: name } as MealItem,
   });
 
-describe("holdPhotoQueue", () => {
-  afterEach(async () => {
-    await queue.clearPhotoQueue();
-    for (const upload of uploads) upload.end();
-    queue.releasePhotoQueue();
+afterEach(async () => {
+  await queue.clearPhotoQueue();
+  for (const upload of uploads) upload.end();
+  queue.releasePhotoQueue();
+  await settle();
+  uploads = [];
+  removed = [];
+});
+
+describe("a photo that never reaches a registration", () => {
+  it("is deleted once it has gone up, when the registration was undone meanwhile", async () => {
+    await add("one");
     await settle();
-    uploads = [];
+    await queue.cancelPhotoJob("one");
+    assert.deepEqual(removed, []);
+    uploads[0].end();
+    await settle();
+    assert.deepEqual(removed, [`${ANA}/one`]);
   });
 
+  it("is deleted when another one replaced it meanwhile, and that one stays", async () => {
+    await add("one", "wrong");
+    await settle();
+    await add("one", "right");
+    uploads[0].end();
+    await settle();
+    assert.deepEqual(names(), ["wrong", "right"]);
+    uploads[1].end();
+    await settle();
+    assert.deepEqual(removed, [`${ANA}/wrong`]);
+  });
+
+  it("is not what happens to a photo whose registration only changed its words", async () => {
+    await add("one");
+    await settle();
+    await queue.updateQueuedRow("one", { id: "one", name: "pan" } as MealItem);
+    uploads[0].end();
+    await settle();
+    assert.equal(queue.hasQueuedPhoto("one"), false);
+    assert.deepEqual(removed, []);
+  });
+});
+
+describe("holdPhotoQueue", () => {
   it("ends when the photo on its way has landed, and no other one starts until it is released", async () => {
     await add("one");
     await add("two");

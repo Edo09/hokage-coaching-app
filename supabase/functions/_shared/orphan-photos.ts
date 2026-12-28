@@ -1,12 +1,12 @@
 // The logic behind the delete-orphan-photos Edge Function: who may start a
-// cleanup, and the loop that removes from Storage the meal photos of accounts
-// that no longer exist. The database and Storage are passed in, so
+// cleanup, and the loop that removes from Storage the meal photos that belong
+// to nobody any more. The database and Storage are passed in, so
 // src/utils/orphan-photos.test.ts runs it with fakes; the function's index.ts
 // only wires the real ones. It imports only its sibling modules, so Deno and
 // `npm test` both load it.
 //
 // Which photos go is the database's decision alone (orphan_meal_photos(),
-// migration 20261223180000_delete_orphan_photos.sql). A request never names a
+// migration 20261228190000_delete_removed_meal_photos.sql). A request never names a
 // photo or an account, so a leaked secret can only start a cleanup that was
 // due anyway.
 
@@ -17,7 +17,7 @@ import { sameSecret } from './secret.ts';
 export const PAGE = 100;
 
 export type OrphanPhotoDeps = {
-  /** orphan_meal_photos: the photos whose account no longer exists, at most `limit`. */
+  /** orphan_meal_photos: the photos that belong to nobody any more, at most `limit`. */
   list(limit: number): Promise<string[]>;
   /** Removes these files from the bucket. Throws when Storage refuses. */
   remove(paths: string[]): Promise<void>;
@@ -26,7 +26,7 @@ export type OrphanPhotoDeps = {
 };
 
 /**
- * One cleanup: asks the database which photos have no account, removes them,
+ * One cleanup: asks the database which photos are left over, removes them,
  * and asks again until it names none that was not already asked for. Storage's
  * word is never enough: a photo it says is gone but the database still lists
  * is not asked for twice, and finish() counts it. A failure ends the run; the

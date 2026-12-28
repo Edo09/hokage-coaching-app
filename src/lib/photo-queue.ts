@@ -7,7 +7,7 @@ import { Platform } from "react-native";
 import { enqueue, type OutboxOp } from "@/src/lib/outbox";
 import { queryClient } from "@/src/lib/query-client";
 import { qk } from "@/src/lib/query-keys";
-import { mealPhotoUrl, uploadMealPhotoBytes } from "@/src/services/meal-photos";
+import { mealPhotoUrl, removeMealPhoto, uploadMealPhotoBytes } from "@/src/services/meal-photos";
 import type { Meal, MealItem, MealWithItems } from "@/src/types/database";
 import { afterFailedUpload, dropJob, jobAsOps, type PhotoJob, putJob } from "@/src/utils/photo-queue";
 
@@ -202,10 +202,14 @@ async function work(): Promise<void> {
     const bytes = await readBytes(job);
     const outcome = bytes == null ? "missing" : await uploadMealPhotoBytes(job.storagePath, bytes, job.mimeType);
 
-    // Cancelled or replaced while uploading: what it uploaded is orphaned,
-    // and the loop moves on to whatever is queued now.
+    // Cancelled or replaced while uploading: no registration will ever show
+    // what it uploaded, so only this phone knows to delete it. The loop moves
+    // on to whatever is queued now.
     const current = jobs.find((j) => j.registrationId === job.registrationId);
-    if (current == null || current.localUri !== job.localUri) continue;
+    if (current == null || current.localUri !== job.localUri) {
+      removeMealPhoto(job.storagePath);
+      continue;
+    }
 
     if (outcome === "stored" || outcome === "duplicate") {
       await handOver(current, current.storagePath);

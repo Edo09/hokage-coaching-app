@@ -35,8 +35,10 @@ export function mealPhotoUrl(path: string): string {
   return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
-/** Best-effort cleanup when an item is removed (no offline queue for files —
- *  an orphaned object is harmless and invisible). */
+/** For a photo that never reached a registration (changed or undone while it was
+ *  going up). A photo that a registration did show is the server's to delete, a
+ *  week after the change gets there (docs/ADMIN_WEB_DB_CONNECTION.md §6.8), and
+ *  Storage refuses it here, without an error, while a meal still shows it. */
 export function removeMealPhoto(path: string): void {
   supabase.storage
     .from(BUCKET)

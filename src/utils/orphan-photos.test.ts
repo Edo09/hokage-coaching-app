@@ -3,8 +3,9 @@
 // reference above loads Node's types, which this tsconfig leaves out.
 // Covers the logic behind the delete-orphan-photos Edge Function, with the
 // database and Storage faked: who may start a cleanup, which files go, and what
-// is noted when something fails. Which photos have no account left is the
-// database's rule: supabase/scripts/smoke_delete_orphan_photos.sql covers it.
+// is noted when something fails. Which photos are left over is the database's
+// rule: supabase/scripts/smoke_delete_orphan_photos.sql and
+// smoke_removed_meal_photos.sql cover it.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { deleteOrphanPhotos, PAGE, readRequest } from "@/supabase/functions/_shared/orphan-photos";

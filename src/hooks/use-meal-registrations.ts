@@ -5,10 +5,9 @@ import { useMeals } from "@/src/hooks/use-meals";
 import i18n from "@/src/i18n";
 import { newId } from "@/src/lib/ids";
 import { enqueue } from "@/src/lib/outbox";
-import { cancelPhotoJob, hasQueuedPhoto, queuePhotoJob, updateQueuedRow } from "@/src/lib/photo-queue";
+import { cancelPhotoJob, queuePhotoJob, updateQueuedRow } from "@/src/lib/photo-queue";
 import { qk } from "@/src/lib/query-keys";
 import { useToday } from "@/src/lib/today";
-import { removeMealPhoto } from "@/src/services/meal-photos";
 import type { MealItem, MealWithItems, NutritionPlanMeal } from "@/src/types/database";
 import { toDateKey } from "@/src/utils/dates";
 import { removeItemFromCache, upsertItemInCache } from "@/src/utils/meal-cache";
@@ -26,7 +25,8 @@ import { mealTypeToDiarySlot } from "@/src/utils/nutrition-plan";
 // and the outbox syncs. A registration is an upsert under an id derived from
 // the client, the day and the plan meal, after an insert of its container
 // that ignores an existing one, so a second device or a repeated save
-// updates the same row. Containers are never deleted.
+// updates the same row. Containers are never deleted. The file of a photo that a
+// registration stops showing is the server's to delete, a week later.
 
 /** A photo picked in the sheet (useMealPhotoPicker). */
 export type PickedPhoto = { uri: string; mimeType: string };
@@ -63,9 +63,6 @@ export function useMealRegistrations() {
       name: i18n.t(`meals.${slot}`),
       now,
     });
-    // A photo only uploaded, not queued, is a file to clean up if replaced.
-    const oldUploaded = previous?.photo_path != null && !hasQueuedPhoto(previous.id) ? previous.photo_path : null;
-
     let photoPath: string | null = null;
     let picked: PickedPhoto | null = null;
     if (choice.kind !== "skipped" && photo.kind === "keep") {
@@ -100,7 +97,6 @@ export function useMealRegistrations() {
           container,
           row,
         });
-        if (oldUploaded != null && oldUploaded !== row.photo_path) removeMealPhoto(oldUploaded);
         return;
       } catch (e) {
         // The picked file couldn't be kept (a bad uri, a full disk): the meal
@@ -116,16 +112,13 @@ export function useMealRegistrations() {
     await cancelPhotoJob(row.id);
     await enqueue({ userId: user.id, table: "meals", kind: "insert", payload: { ...container } });
     await enqueue({ userId: user.id, table: "meal_items", kind: "upsert", payload: { ...saved } });
-    if (oldUploaded != null && oldUploaded !== saved.photo_path) removeMealPhoto(oldUploaded);
   };
 
   const undo = async (item: MealItem) => {
     if (!user) return;
-    const queued = hasQueuedPhoto(item.id);
     await cancelPhotoJob(item.id);
     setMeals((old) => removeItemFromCache(old, item.id));
     await enqueue({ userId: user.id, table: "meal_items", kind: "delete", payload: { id: item.id } });
-    if (item.photo_path != null && !queued) removeMealPhoto(item.photo_path);
   };
 
   /** «Sin estimar» tapped: mark failed estimates pending again; the server
