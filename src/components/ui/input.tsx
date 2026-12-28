@@ -91,7 +91,9 @@ export function Input({
         )}
       </GSInput>
       {error != null ? (
-        <Text className="text-xs text-error">{error}</Text>
+        <Text className="text-xs text-error" accessibilityLiveRegion="polite">
+          {error}
+        </Text>
       ) : helper != null ? (
         <Text className="text-xs text-content-muted">{helper}</Text>
       ) : null}

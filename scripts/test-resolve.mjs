@@ -6,7 +6,10 @@
 //   - the app's .ts files are ES modules (package.json can't say
 //     "type": "module" without breaking the CommonJS configs Metro and ESLint
 //     load);
-//   - "react-native" can't load in Node, so it maps to a small stub.
+//   - "react-native" and a few native modules can't load in Node, so each maps
+//     to a small stub;
+//   - the Edge Functions (Deno) name supabase-js by its jsr address: it is the
+//     installed package.
 // Test-only: nothing in the app imports this file.
 import { statSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -15,6 +18,8 @@ const ROOT = new URL("../", import.meta.url);
 
 const STUBS = {
   "react-native": new URL("./test-stubs/react-native.mjs", import.meta.url).href,
+  "@react-native-async-storage/async-storage": new URL("./test-stubs/async-storage.mjs", import.meta.url).href,
+  "expo-file-system": new URL("./test-stubs/expo-file-system.mjs", import.meta.url).href,
 };
 
 // Only what Node can strip: .tsx (JSX) can't run under `npm test`.
@@ -51,6 +56,7 @@ function findAppFile(specifier, parentURL) {
 export function resolve(specifier, context, nextResolve) {
   const stub = STUBS[specifier];
   if (stub != null) return { url: stub, format: "module", shortCircuit: true };
+  if (specifier === "jsr:@supabase/supabase-js@2") return nextResolve("@supabase/supabase-js", context);
 
   const found = findAppFile(specifier, context.parentURL);
   const result = found != null ? { url: found, shortCircuit: true } : nextResolve(specifier, context);

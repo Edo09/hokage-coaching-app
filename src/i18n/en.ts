@@ -265,6 +265,21 @@ export default {
     restAlertChannel_sound: "Rest (sound only)",
   },
 
+  // Settings → «Delete my account»
+  deleteAccount: {
+    action: "Delete my account",
+    body: "Your account, your workouts, your meals with their photos, your measurements and your coach's plans are deleted for good. This can't be undone.",
+    kept: "The payment history is kept, without your name.",
+    chargesTitle: "Deleting your account doesn't cancel your subscription",
+    chargesBody:
+      "If you haven't canceled it, the store may keep charging you. Cancel it first in the App Store or Google Play.",
+    passwordLabel: "Type your password to confirm",
+    wrongPassword: "Wrong password",
+    tooManyAttempts: "Too many attempts. Wait a few minutes and try again.",
+    failed: "We couldn't delete your account. Please try again.",
+    done: "Your account was deleted",
+  },
+
   // Coach multi-week program
   program: {
     superset: "Superset {{letter}}",

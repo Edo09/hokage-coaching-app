@@ -30,6 +30,7 @@ import {
   RENEWAL_GRACE_MS,
   RENEWAL_SETTLE_MS,
   requestKindOf,
+  storeMayCharge,
   subscriptionCard,
   type AccessState,
   type GateKind,
@@ -346,6 +347,48 @@ describe("isRenewing", () => {
     }
     assert.equal(isRenewing(access({ subscription: null })), false);
     assert.equal(isRenewing(NONE), false);
+  });
+});
+
+describe("storeMayCharge", () => {
+  const charges = (over: Partial<MyAccessSubscription>) =>
+    storeMayCharge(access({ subscription: sub(over) }), NOW);
+
+  it("is true while the subscription renews, whatever the switch or the source of access say", () => {
+    assert.equal(charges({}), true);
+    // Its renewal is on the way: the store charges all the same.
+    assert.equal(charges({ expires_at: at(-H), access_until: at(-H) }), true);
+    assert.equal(storeMayCharge(access({ enforced: false }), NOW), true);
+    assert.equal(storeMayCharge(access({ source: "membership" }), NOW), true);
+  });
+
+  it("is true while the store retries a failed charge", () => {
+    assert.equal(charges({ status: "billing_issue" }), true);
+    assert.equal(charges({ status: "billing_issue", will_renew: false }), true);
+  });
+
+  // Without a grace period, or once it is over, a failed charge reads «expired»
+  // just like a cancelled subscription that ended, and both stores go on
+  // trying for up to 60 days.
+  it("is true for 60 days after access ended, since a failed charge may be behind it", () => {
+    const ended = (ms: number) => charges({ status: "expired", is_premium: false, will_renew: false, access_until: at(ms) });
+    assert.equal(ended(-H), true);
+    assert.equal(ended(-60 * DAY + H), true);
+    assert.equal(ended(-60 * DAY - H), false);
+    assert.equal(ended(-300 * DAY), false);
+  });
+
+  it("is false once cancelled, without a subscription, and before the answer", () => {
+    assert.equal(charges({ status: "cancelled", will_renew: false }), false);
+    // Paid once, for a period that does not renew.
+    assert.equal(charges({ will_renew: false }), false);
+    assert.equal(storeMayCharge(access({ source: "membership", subscription: null }), NOW), false);
+    assert.equal(storeMayCharge(null, NOW), false);
+  });
+
+  it("is false for a grant from RevenueCat, which nobody pays, also just after it ended", () => {
+    assert.equal(charges({ store: "promotional" }), false);
+    assert.equal(charges({ store: "promotional", status: "expired", will_renew: false, access_until: at(-H) }), false);
   });
 });
 

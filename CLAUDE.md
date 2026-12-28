@@ -126,6 +126,14 @@ What this means when working here:
   account keeps its rows without the name. The coach reads it in the panel
   («Historial de pagos» and each client's Membresía tab). Applied 2026-12-23. See
   `docs/ADMIN_WEB_DB_CONNECTION.md` §6.7.
+- Account deletion: a client deletes their own account in the app's Configuración
+  («Eliminar mi cuenta»; Apple and Google require it). The Edge Function
+  `delete-account` checks the password again, removes the client's photos, then
+  the account, and every table with the client's data cascades from
+  `auth.users`; `premium_log` keeps its rows without the name. The coach's
+  account is refused. A new table with clients' data must cascade too, and a new
+  bucket with clients' files needs its own step there. See
+  `docs/ADMIN_WEB_DB_CONNECTION.md` §6.9.
 - Schema source of truth: `supabase/migrations`. Migrations here do not reach
   Zyron's database (and vice versa).
 - `supabase/scripts/convert_shared_db_to_hokage_only.sql` was a one-off, already

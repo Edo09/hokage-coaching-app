@@ -265,6 +265,21 @@ export default {
     restAlertChannel_sound: "Descanso (solo sonido)",
   },
 
+  // Configuración → «Eliminar mi cuenta»
+  deleteAccount: {
+    action: "Eliminar mi cuenta",
+    body: "Se borran para siempre tu cuenta, tus entrenamientos, tus comidas con sus fotos, tus medidas y los planes de tu coach. No se puede deshacer.",
+    kept: "El historial de pagos se conserva, sin tu nombre.",
+    chargesTitle: "Eliminar tu cuenta no cancela tu suscripción",
+    chargesBody:
+      "Si no la has cancelado, la tienda puede seguir cobrándote. Cancélala antes en App Store o Google Play.",
+    passwordLabel: "Escribe tu contraseña para confirmar",
+    wrongPassword: "Contraseña incorrecta",
+    tooManyAttempts: "Demasiados intentos. Espera unos minutos y vuelve a intentarlo.",
+    failed: "No pudimos eliminar tu cuenta. Inténtalo de nuevo.",
+    done: "Tu cuenta fue eliminada",
+  },
+
   // Programa multi-semana del coach
   program: {
     superset: "Superserie {{letter}}",

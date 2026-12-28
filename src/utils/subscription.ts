@@ -188,6 +188,27 @@ export function accessState(access: MyAccess | null, now: Date): AccessState {
   return "active";
 }
 
+/** How long Apple and Google go on trying a charge that failed. */
+const STORE_RETRY_MS = 60 * 24 * 60 * 60 * 1000;
+
+/**
+ * The store may charge this client again: the subscription renews, or a charge
+ * failed and the store keeps trying. Neither deleting the app nor deleting the
+ * account stops that, so whoever deletes theirs is told first. An ended one
+ * does not say whether it was cancelled or its charge failed, so it counts for
+ * as long as the store could be trying.
+ */
+export function storeMayCharge(access: MyAccess | null, now: Date): boolean {
+  const subscription = access?.subscription;
+  if (subscription == null || subscription.store === "promotional") return false;
+  if (subscription.status === "billing_issue") return true;
+  if (subscription.status === "expired") {
+    const ended = timeOf(subscription.access_until);
+    return ended == null || now.getTime() < ended + STORE_RETRY_MS;
+  }
+  return subscription.status === "active" && subscription.will_renew;
+}
+
 /** A store subscription grants access right now (whether or not the switch is on). */
 export function isSubscribed(access: MyAccess | null, now: Date): boolean {
   const subscription = access?.subscription;

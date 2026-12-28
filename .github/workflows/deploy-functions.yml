@@ -55,7 +55,7 @@ jobs:
       # supabase/functions/_shared, which the dashboard editor can't do.
       - name: Deploy
         run: |
-          for fn in create-client reset-client-password ai-complete generate-program generate-nutrition-plan sync-subscription; do
+          for fn in create-client reset-client-password ai-complete generate-program generate-nutrition-plan sync-subscription delete-account; do
             echo "::group::$fn"
             supabase functions deploy "$fn" --project-ref "$PROJECT_REF"
             echo "::endgroup::"

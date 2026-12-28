@@ -29,6 +29,7 @@ let jobs: PhotoJob[] = [];
 let hydrated: Promise<void> | null = null;
 let running: Promise<void> | null = null;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let held = false;
 let setUp = false;
 const listeners = new Set<() => void>();
 
@@ -196,7 +197,7 @@ async function handOver(job: PhotoJob, photoPath: string | null): Promise<void> 
 
 async function work(): Promise<void> {
   await ready();
-  while (jobs.length > 0 && onlineManager.isOnline()) {
+  while (!held && jobs.length > 0 && onlineManager.isOnline()) {
     const job = jobs[0];
     const bytes = await readBytes(job);
     const outcome = bytes == null ? "missing" : await uploadMealPhotoBytes(job.storagePath, bytes, job.mimeType);
@@ -235,6 +236,19 @@ export function processPhotoQueue(): Promise<void> {
     running = null;
   });
   return running;
+}
+
+/** «Eliminar mi cuenta»: a photo that lands after the server has looked for the
+ *  account's photos would outlive the account. No upload starts until
+ *  releasePhotoQueue(); resolves when the one on its way, if any, has ended. */
+export async function holdPhotoQueue(): Promise<void> {
+  held = true;
+  await running?.catch(() => {});
+}
+
+export function releasePhotoQueue(): void {
+  held = false;
+  void processPhotoQueue();
 }
 
 /** Once, at app start: restore the queue and resume it whenever the device is

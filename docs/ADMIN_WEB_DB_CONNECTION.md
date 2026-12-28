@@ -525,6 +525,25 @@ Known limits: the web build and old app builds cannot sell anything (clients the
 - **Not in it:** a purchase the client abandons or whose payment is refused in the store's own sheet (nobody tells the server), and what the stores pay out (RevenueCat's and the stores' reports).
 - **Wording** is the panel's (`src/lib/payment-log.ts`, tested). It shows a kind it does not know as «Movimiento», so a migration with a new kind can go first; the panel's own list of kinds must then follow, or the filters miss it.
 
+### 6.9 Clients deleting their own account (`delete-account`)
+
+«Eliminar mi cuenta», the last row of the app's Configuración. Apple and Google require it of any app with sign-up; the link they ask for is the privacy page's `#eliminar-cuenta`.
+
+| Body | Returns |
+|---|---|
+| `{ password }` | `200 { deleted: true }`, or `{ error }`: `unauthenticated` 401, `coach_account` 403, `invalid_request` 400, `wrong_password` 403, `too_many_attempts` 429, `delete_failed` 502 |
+
+- **Auth:** any signed-in client, and only for the account in their own token: nothing in the body names one. Supabase Auth checks the password again. A genuine token whose session has just ended still counts, because a password reset ends every session of the client while the token on their phone goes on for up to an hour. The coach's account is refused, and so is everyone while the role can't be read. Unlike the coach's functions it answers any browser origin, because the app also runs on the web, at an address `ALLOWED_ORIGINS` doesn't list.
+- **Order:** the client's photos (`meal-photos/<account id>/`), then the account, then the photos once more for one that was still uploading from another phone (the app that asks waits for its own and holds the rest). If a photo can't be removed the account stays and the client can try again. A client whose first answer got lost tries again and gets `deleted: true`.
+- **What goes:** the account and, by cascade, every row of the client. The client leaves the panel too, and nobody is told.
+- **What stays:** `premium_log` without the name (§6.7), `revenuecat_events`, and up to 30 days of `meal_estimate_errors`; the last two with an account id that no longer leads to anybody.
+- **A store subscription is not cancelled** by this: only its owner can, in the store. The app says so before deleting, also for 60 days after a subscription ended: a failed charge reads the same, and the stores go on trying it for that long. Whatever RevenueCat reports about it afterwards is recorded as `unknown_user`.
+- **A phone still signed in to an account that is gone** (another phone of theirs, or one deleted by hand) goes to the login the next time the app opens there, or within the hour.
+- **There is no undo.** Storage keeps no copy of the photos, and a photo's link can go on answering from a cache for about an hour.
+- **When adding something for clients:** a new table must reference `auth.users` or `profiles` with `on delete cascade`, and a new bucket needs its own step in this function.
+
+There is nothing to set up: no secret and no migration, and a push to `main` deploys it. Tests: `npm test` covers the function's logic and its wiring to Supabase (`src/utils/delete-account-function.test.ts`, `src/utils/delete-account-wiring.test.ts`) and the app's side (`src/lib/delete-account.test.ts`, `src/lib/photo-queue.test.ts`). Design: `docs/superpowers/specs/2026-12-23-delete-account-design.md`.
+
 ## 7. Security Checklist
 
 - [ ] **Service-role key is never in the SPA** — only inside the Edge Functions (§6).

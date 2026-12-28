@@ -36,7 +36,9 @@ const VARIANT_CONTAINER: Record<ButtonVariant, string> = {
   primary: "bg-brand-primary",
   secondary: "bg-surface border border-border",
   ghost: "bg-transparent",
-  destructive: "bg-error-soft",
+  // Its label is red, and gluestack fills a hovered or pressed button with red:
+  // without these the label disappeared.
+  destructive: "bg-error-soft data-[hover=true]:bg-error-soft data-[active=true]:bg-error-soft",
 };
 
 const VARIANT_LABEL: Record<ButtonVariant, string> = {

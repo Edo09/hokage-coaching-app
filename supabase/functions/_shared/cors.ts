@@ -6,6 +6,9 @@
 // Comma-separated, exact origins (scheme + host [+ port]), no trailing slash.
 // Unset means no browser origin is allowed, so the panel cannot call the
 // functions until it is set.
+//
+// delete-account answers every origin instead (anyOrigin): the clients' app
+// also runs on the web, at an address that list does not hold.
 
 const allowedOrigins = (Deno.env.get('ALLOWED_ORIGINS') ?? '')
   .split(',')
@@ -16,7 +19,7 @@ if (allowedOrigins.length === 0) {
   console.error('ALLOWED_ORIGINS is not set: every browser request to this function is refused.');
 }
 
-function corsHeaders(origin: string | null): Record<string, string> {
+function corsHeaders(origin: string | null, anyOrigin: boolean): Record<string, string> {
   const headers: Record<string, string> = {
     // supabase-js invoke() sends apikey + x-client-info too — omitting them
     // from the preflight allowlist makes the browser block the POST entirely.
@@ -24,17 +27,25 @@ function corsHeaders(origin: string | null): Record<string, string> {
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     Vary: 'Origin',
   };
-  if (origin && allowedOrigins.includes(origin)) headers['Access-Control-Allow-Origin'] = origin;
+  if (anyOrigin) headers['Access-Control-Allow-Origin'] = '*';
+  else if (origin && allowedOrigins.includes(origin)) headers['Access-Control-Allow-Origin'] = origin;
   return headers;
 }
 
 /** Wraps a POST handler with the CORS rules above. A request from a browser
  *  origin that isn't allowed is refused before the handler runs; requests
- *  with no Origin (not a browser) pass through to the handler's own auth. */
-export function withCors(handler: (req: Request) => Promise<Response>) {
+ *  with no Origin (not a browser) pass through to the handler's own auth.
+ *
+ *  `anyOrigin` lets every site ask. Only for a function that acts on nothing
+ *  but the caller's own account: their token travels in a header the app adds,
+ *  never in a cookie, so another site has nothing to send. */
+export function withCors(
+  handler: (req: Request) => Promise<Response>,
+  { anyOrigin = false }: { anyOrigin?: boolean } = {},
+) {
   return async (req: Request): Promise<Response> => {
     const origin = req.headers.get('Origin');
-    const cors = corsHeaders(origin);
+    const cors = corsHeaders(origin, anyOrigin);
     if (origin && !cors['Access-Control-Allow-Origin']) {
       return new Response(JSON.stringify({ error: 'origin not allowed' }), {
         status: 403,

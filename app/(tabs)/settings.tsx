@@ -5,6 +5,7 @@ import { Linking } from "react-native";
 
 import { openExactAlarmSettings, useCanScheduleExactAlarms } from "@/modules/exact-alarms";
 import { CoachSection } from "@/src/components/coach-section";
+import { DeleteAccountCard } from "@/src/components/delete-account-card";
 import { NotificationsCard } from "@/src/components/notifications-card";
 import { SettingsRow } from "@/src/components/settings-row";
 import { Button, Card, Input, Screen, useToast } from "@/src/components/ui";
@@ -225,6 +226,8 @@ export default function SettingsScreen() {
 
       {/* Coach + membership (moved from Profile — read-only, coach manages on web) */}
       <CoachSection />
+
+      <DeleteAccountCard />
     </Screen>
   );
 }

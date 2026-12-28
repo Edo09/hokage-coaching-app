@@ -1,4 +1,6 @@
 import { cancelClockReminder } from "@/src/lib/clock-reminder";
+import { closeIfDeleted } from "@/src/lib/delete-account";
+import { forgetAccount } from "@/src/lib/forget-account";
 import { clearOutbox } from "@/src/lib/outbox";
 import { clearPhotoQueue } from "@/src/lib/photo-queue";
 import { persister, queryClient } from "@/src/lib/query-client";
@@ -6,7 +8,7 @@ import { cancelReminders } from "@/src/lib/reminders";
 import { supabase } from "@/src/utils/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Session, User } from "@supabase/supabase-js";
-import React, { createContext, useEffect, useState } from "react";
+import React, { createContext, useEffect, useRef, useState } from "react";
 
 type AuthContextType = {
   session: Session | null;
@@ -30,6 +32,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [onboardingCompleted, setOnboardingCompleted] = useState<boolean | null>(null);
+  // Whose answers count: one that took long may be about somebody who has
+  // signed out since, with another client in their place.
+  const signedIn = useRef<string | undefined>(undefined);
 
   // Offline-safe: last-known status from AsyncStorage first, then the network
   // truth. A network failure must never regress an onboarded user to false —
@@ -46,6 +51,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .select("onboarding_completed")
       .eq("id", userId)
       .maybeSingle();
+    // Without this a deleted account would land in onboarding.
+    if (!error && data == null && (await closeIfDeleted(supabase.auth, () => forgetAccount(userId)))) return;
+    if (signedIn.current !== userId) return;
     if (!error) {
       const completed = data?.onboarding_completed ?? false;
       setOnboardingCompleted(completed);
@@ -71,6 +79,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // Get initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
+      signedIn.current = session?.user?.id;
       setSession(session);
       if (session?.user) {
         loadOnboardingStatus(session.user.id);
@@ -85,6 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
+      signedIn.current = session?.user?.id;
       setSession(session);
       if (session?.user) {
         loadOnboardingStatus(session.user.id);
