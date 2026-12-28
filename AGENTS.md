@@ -148,12 +148,12 @@ What this means when working here:
   dashboard loses its rows but not its files, and the privacy page promises the
   photos go within 30 days of the request; live since 2026-12-28). And those a
   client took off a meal, a week later: a trigger on `meal_items` notes them in
-  `removed_meal_photos` (written 2026-12-28, **not applied yet**). A photo that a
-  meal shows is never touched, nor one that no meal has shown yet. Never keep
-  anything else there in a folder named with another uuid: it would be deleted
-  as a leftover. It shares `estimate-meal`'s secret. Each run is a row of
-  `orphan_photo_runs` (server-only: read it with SQL), the only place where a
-  failure shows. See `docs/ADMIN_WEB_DB_CONNECTION.md` §6.8.
+  `removed_meal_photos` (live since the same day). A photo that a meal shows is
+  never touched, nor one that no meal has shown yet. Never keep anything else
+  there in a folder named with another uuid: it would be deleted as a leftover.
+  It shares `estimate-meal`'s secret. Each run is a row of `orphan_photo_runs`
+  (server-only: read it with SQL), the only place where a failure shows. See
+  `docs/ADMIN_WEB_DB_CONNECTION.md` §6.8.
 - Schema source of truth: `supabase/migrations`. Migrations here do not reach
   Zyron's database (and vice versa).
 - `supabase/scripts/convert_shared_db_to_hokage_only.sql` was a one-off, already
