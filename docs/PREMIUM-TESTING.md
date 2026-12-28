@@ -19,6 +19,18 @@ The switch `premium_settings.enforced` is **false**, so nobody is locked. The Re
 
 Not covered at all: iOS (untested, no build), purchases with real money, and the web build (it cannot sell).
 
+## Rehearsed on a local copy (2026-12-28)
+
+Rounds 3 and 4 were rehearsed on the PC: the app (its web build), the panel and the Edge Functions of this repo against a throwaway copy of the database (the live schema, made-up people, the switch on), with a make-believe store in RevenueCat's place. Nothing live was touched.
+
+**It passed there:** all of Round 3; the cases of Round 4 as far as the server, the app's screens and the panel go; a payment notice that is lost, repeated, or arrives while RevenueCat is down; and a client who tries to go round the app (without access the server gives none of the coach's content and takes no log).
+
+**It cannot show**, so the rounds below still have to be run: the stores' own purchase screens, real renewals, notifications, and anything on a phone.
+
+**One defect came out of it:** a client whose renewal the store confirmed late was locked out until it arrived. Fixed in `supabase/migrations/20261228150000_premium_late_renewals.sql` and in the two RevenueCat functions; a real renewal on Google Play is still to confirm it.
+
+**Good to know for Round 3:** an app that is open does not hear of the switch by itself. It notices when the client changes tab or comes back to it, if its last answer is more than 30 seconds old. Until then what the client ticks is refused by the server and the app says «Algunos cambios no se pudieron sincronizar».
+
 ## Rules
 
 - It is the live project, with one coach. Every account, request, membership and purchase you make is a real row. Name your accounts «TEST …» and finish with *Cleanup*.
@@ -118,7 +130,7 @@ select received_at, event_type, error from public.revenuecat_events
 
   The panel's «Historial de pagos» shows the same without SQL: «Compró una suscripción» with its price and the mark «Prueba», then «Premium activado».
 
-- [x] **R2.6** (passed 2026-12-23) A test month lasts 5 minutes and its renewal can be a few minutes late: until it arrives the panel reads «Vencida», while the server and the app still count the subscription. Panel: the client's «Membresía» tab shows a card «Suscripción de la tienda» («Activa», the chip «Compra de prueba (sandbox)», the note «Solo lectura: la gestiona la tienda.»), and the «Membresías» page has a line «Suscripción · Activa · …» for that client. «Clientes activos» still counts the active memberships (the switch is off).
+- [x] **R2.6** (passed 2026-12-23) A test month lasts 5 minutes and its renewal can be a few minutes late: until it arrives the server and the app still count the subscription, and the panel says «Debía renovarse el …» and «La tienda aún no confirma la renovación.» (on the day of the test it read «Vencida»). Panel: the client's «Membresía» tab shows a card «Suscripción de la tienda» («Activa», the chip «Compra de prueba (sandbox)», the note «Solo lectura: la gestiona la tienda.»), and the «Membresías» page has a line «Suscripción · Activa · …» for that client. «Clientes activos» still counts the active memberships (the switch is off).
 - [ ] **R2.7** On two more TEST accounts, buy «Trimestral» and «Anual». *Expect:* the same as R2.3 to R2.6, with the right plan.
 - [ ] **R2.8** On a TEST account with no subscription, open the paywall and close the Test Store's dialog without buying. *Expect:* nothing happens and no error; you stay on the paywall. Then tap «Suscribirme» twice quickly. *Expect:* one dialog and one purchase.
 - [ ] **R2.9** (first half passed 2026-12-23) «Restaurar compras» on an account that has a subscription: «Compras restauradas». On one that has none: «No encontramos compras para restaurar».

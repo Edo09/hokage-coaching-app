@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  awaitsRenewal,
   isUuid,
   parseWebhook,
   patchFromSubscriber,
@@ -108,27 +109,28 @@ describe("planEvent", () => {
   });
 });
 
-describe("patchFromSubscriber", () => {
-  const NOW = new Date("2026-11-23T12:00:00.000Z");
-  const at = (days: number) => new Date(NOW.getTime() + days * 86_400_000).toISOString();
+const NOW = new Date("2026-11-23T12:00:00.000Z");
+const at = (days: number) => new Date(NOW.getTime() + days * 86_400_000).toISOString();
 
-  type Bag = Record<string, unknown>;
-  const customer = (ent: Bag | undefined, subs: Record<string, Bag> = {}) => ({
-    entitlements: ent === undefined ? {} : { premium_access: ent },
-    subscriptions: subs,
-  });
-  // A monthly subscriber with a live period; `sub` and `ent` override fields.
-  const monthly = (sub: Bag = {}, ent: Bag = {}) =>
-    customer(
-      { product_identifier: "hokage_monthly", purchase_date: at(-5), expires_date: at(25), grace_period_expires_date: null, ...ent },
-      {
-        hokage_monthly: {
-          store: "app_store", is_sandbox: false, original_purchase_date: at(-35), purchase_date: at(-5),
-          expires_date: at(25), unsubscribe_detected_at: null, billing_issues_detected_at: null,
-          grace_period_expires_date: null, refunded_at: null, ...sub,
-        },
+type Bag = Record<string, unknown>;
+const customer = (ent: Bag | undefined, subs: Record<string, Bag> = {}) => ({
+  entitlements: ent === undefined ? {} : { premium_access: ent },
+  subscriptions: subs,
+});
+// A monthly subscriber with a live period; `sub` and `ent` override fields.
+const monthly = (sub: Bag = {}, ent: Bag = {}) =>
+  customer(
+    { product_identifier: "hokage_monthly", purchase_date: at(-5), expires_date: at(25), grace_period_expires_date: null, ...ent },
+    {
+      hokage_monthly: {
+        store: "app_store", is_sandbox: false, original_purchase_date: at(-35), purchase_date: at(-5),
+        expires_date: at(25), unsubscribe_detected_at: null, billing_issues_detected_at: null,
+        grace_period_expires_date: null, refunded_at: null, ...sub,
       },
-    );
+    },
+  );
+
+describe("patchFromSubscriber", () => {
   const patch = (c: unknown) => patchFromSubscriber(c, U1, NOW);
 
   it("reads a live monthly subscription", () => {
@@ -199,6 +201,14 @@ describe("patchFromSubscriber", () => {
     assert.equal(p.product_id, "rc_promo_premium_access_lifetime");
   });
 
+  it("does not expect a grant from RevenueCat to renew: nobody pays for it", () => {
+    const p = patch(monthly({ store: "promotional" }));
+    assert.equal(p.status, "active");
+    assert.equal(p.is_premium, true);
+    assert.equal(p.will_renew, false);
+    assert.equal(p.access_until, at(25));
+  });
+
   it("has no product and no access for a customer with nothing", () => {
     const p = patch(customer(undefined));
     assert.equal(p.product_id, null);
@@ -236,6 +246,58 @@ describe("patchFromSubscriber", () => {
       assert.equal(p.is_premium, false, JSON.stringify(input));
       assert.equal(p.status, "expired", JSON.stringify(input));
       assert.equal(p.rc_app_user_id, U1);
+    }
+  });
+});
+
+// Google Play can confirm a renewal minutes or hours after its date, and until
+// then RevenueCat answers with the old period.
+describe("awaitsRenewal", () => {
+  /** The monthly subscriber whose paid period ended `hours` ago. */
+  const ended = (hours: number, sub: Bag = {}, ent: Bag = {}) => {
+    const expires_date = at(-hours / 24);
+    return monthly({ expires_date, ...sub }, { expires_date, ...ent });
+  };
+
+  it("is true for 72 hours after the paid period, while nothing says that it is over", () => {
+    for (const hours of [0, 0.1, 6, 71.9]) assert.equal(awaitsRenewal(ended(hours), NOW), true, `${hours} h`);
+  });
+
+  it("is false after 72 hours without news", () => {
+    for (const hours of [72, 72.1, 2000]) assert.equal(awaitsRenewal(ended(hours), NOW), false, `${hours} h`);
+  });
+
+  it("is false for what the store will not renew, or has not been able to charge", () => {
+    assert.equal(awaitsRenewal(ended(1, { unsubscribe_detected_at: at(-3) }), NOW), false, "cancelled");
+    assert.equal(awaitsRenewal(ended(1, { billing_issues_detected_at: at(-1) }), NOW), false, "a failed charge");
+    assert.equal(awaitsRenewal(ended(1, { refunded_at: at(-1) }), NOW), false, "refunded");
+    assert.equal(awaitsRenewal(ended(1, { store: "promotional" }), NOW), false, "a grant");
+    assert.equal(
+      awaitsRenewal(ended(48, { grace_period_expires_date: at(-1) }, { grace_period_expires_date: at(-1) }), NOW),
+      false,
+      "a grace that ran out",
+    );
+  });
+
+  it("reads the subscription when the customer no longer shows the entitlement", () => {
+    const { subscriptions } = ended(1);
+    assert.equal(awaitsRenewal({ entitlements: {}, subscriptions }, NOW), true);
+    assert.equal(awaitsRenewal({ entitlements: {}, subscriptions: ended(80).subscriptions }, NOW), false);
+  });
+
+  it("is false for an entitlement with no subscription behind it", () => {
+    assert.equal(awaitsRenewal(customer({ product_identifier: "p", expires_date: at(-0.01) }), NOW), false);
+  });
+
+  it("is false while there is access: there is something to store", () => {
+    assert.equal(awaitsRenewal(monthly(), NOW), false, "a live period");
+    assert.equal(awaitsRenewal(ended(1, { grace_period_expires_date: at(2) }, { grace_period_expires_date: at(2) }), NOW), false, "a live grace");
+    assert.equal(awaitsRenewal(customer({ product_identifier: "p", expires_date: null }), NOW), false, "an open-ended grant");
+  });
+
+  it("is false on input it does not understand", () => {
+    for (const input of [null, undefined, "x", 42, [], {}, customer(undefined), customer({ product_identifier: "p" }), customer({ product_identifier: "p", expires_date: "x" })]) {
+      assert.equal(awaitsRenewal(input, NOW), false, JSON.stringify(input));
     }
   });
 });

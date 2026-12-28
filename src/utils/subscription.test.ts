@@ -257,9 +257,20 @@ describe("isSubscribed", () => {
     assert.equal(isSubscribed(access({ subscription: sub({ access_until: "infinity" }) }), NOW), true);
   });
 
-  it("is false once revoked, past its end, missing, or without an answer", () => {
+  it("is true for RENEWAL_GRACE_MS while a renewal is late, as on the server", () => {
+    const late = (ms: number) => isSubscribed(access({ subscription: sub({ access_until: at(-ms) }) }), NOW);
+    assert.equal(late(1), true);
+    assert.equal(late(RENEWAL_GRACE_MS - 1), true);
+    assert.equal(late(RENEWAL_GRACE_MS), false);
+  });
+
+  it("is false once revoked, past its end when it will not renew, missing, or without an answer", () => {
     assert.equal(isSubscribed(access({ subscription: sub({ is_premium: false }) }), NOW), false);
-    assert.equal(isSubscribed(access({ subscription: sub({ access_until: at(-1) }) }), NOW), false);
+    assert.equal(isSubscribed(access({ subscription: sub({ is_premium: false, access_until: at(-1) }) }), NOW), false);
+    for (const status of ["cancelled", "billing_issue", "expired"] as const) {
+      assert.equal(isSubscribed(access({ subscription: sub({ status, access_until: at(-1) }) }), NOW), false, status);
+    }
+    assert.equal(isSubscribed(access({ subscription: sub({ will_renew: false, access_until: at(-1) }) }), NOW), false);
     assert.equal(isSubscribed(access({ subscription: null }), NOW), false);
     assert.equal(isSubscribed(null, NOW), false);
   });

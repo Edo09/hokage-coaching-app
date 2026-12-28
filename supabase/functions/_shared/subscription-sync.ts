@@ -7,9 +7,18 @@
 // RevenueCat's REST API says what is true (see revenuecat.ts).
 
 import { sameSecret, verifySignature } from './secret.ts';
-import { parseWebhook, patchFromSubscriber, planEvent, type RcEvent, type SubscriptionPatch } from './revenuecat.ts';
+import {
+  awaitsRenewal,
+  parseWebhook,
+  patchFromSubscriber,
+  planEvent,
+  type RcEvent,
+  type SubscriptionPatch,
+} from './revenuecat.ts';
 
 export type ApplyResult = 'applied' | 'stale' | 'skipped';
+/** What a sync did; «waiting»: the store has not said yet whether the period renewed, so nothing was stored. */
+export type SyncResult = ApplyResult | 'waiting';
 export type EventOutcome = 'synced' | 'ignored' | 'unknown_user' | 'failed';
 
 export type SyncDeps = {
@@ -26,20 +35,23 @@ export type SyncDeps = {
   ): Promise<ApplyResult>;
 };
 
+/** The event a sync comes from. */
+type Cause = { id: string; type: string; at: Date | null };
+
 /**
  * Re-reads one user from RevenueCat and stores the answer. The fetch time is
  * read BEFORE asking, so a slow, older answer can never be stored over a newer
- * one (the database refuses an older fetch). Throws when RevenueCat fails.
+ * one (the database refuses an older fetch). While a renewal is late nothing is
+ * stored (awaitsRenewal): the row keeps the old period, the database goes on
+ * counting it for a while, and the renewal brings an event of its own. Only
+ * RevenueCat's word that it expired ends it before. Throws when RevenueCat fails.
  */
-export async function syncUser(
-  deps: SyncDeps,
-  userId: string,
-  eventId: string | null = null,
-  eventAt: Date | null = null,
-): Promise<ApplyResult> {
+export async function syncUser(deps: SyncDeps, userId: string, cause: Cause | null = null): Promise<SyncResult> {
   const fetchedAt = deps.now();
   const subscriber = await deps.fetchSubscriber(userId);
-  return deps.applySnapshot(userId, patchFromSubscriber(subscriber, userId, fetchedAt), fetchedAt, eventId, eventAt);
+  if (cause?.type !== 'EXPIRATION' && awaitsRenewal(subscriber, fetchedAt)) return 'waiting';
+  const patch = patchFromSubscriber(subscriber, userId, fetchedAt);
+  return deps.applySnapshot(userId, patch, fetchedAt, cause?.id ?? null, cause?.at ?? null);
 }
 
 export type WebhookDeps = SyncDeps & {
@@ -116,11 +128,11 @@ export async function handleWebhook(deps: WebhookDeps, req: WebhookRequest): Pro
       return ok({ action: 'unknown_user' });
     }
 
-    const eventAt = typeof event.event_timestamp_ms === 'number' ? new Date(event.event_timestamp_ms) : null;
+    const at = typeof event.event_timestamp_ms === 'number' ? new Date(event.event_timestamp_ms) : null;
     const failures: string[] = [];
     for (const id of targets) {
       try {
-        await syncUser(deps, id, event.id, eventAt);
+        await syncUser(deps, id, { id: event.id, type: event.type, at });
       } catch (e) {
         failures.push(`${id}: ${message(e)}`);
       }
@@ -147,7 +159,7 @@ export type OwnSyncDeps = SyncDeps & {
 };
 
 /** sync-subscription: re-reads the caller's own account, unless they synced a moment ago. */
-export async function syncOwnAccount(deps: OwnSyncDeps, userId: string): Promise<'cooldown' | ApplyResult> {
+export async function syncOwnAccount(deps: OwnSyncDeps, userId: string): Promise<'cooldown' | SyncResult> {
   if (!(await deps.takeSlot(userId))) return 'cooldown';
   return syncUser(deps, userId);
 }

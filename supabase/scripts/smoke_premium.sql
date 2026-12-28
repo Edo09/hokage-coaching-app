@@ -2,6 +2,7 @@
 -- Smoke test for the Premium subscriptions server stage:
 --   supabase/migrations/20261123120000_premium_access.sql
 --   supabase/migrations/20261123130000_premium_requests_and_locks.sql
+--   supabase/migrations/20261228150000_premium_late_renewals.sql
 --
 -- Run it after the migrations. It acts as the server, as two clients and as
 -- the coach (as the `authenticated` / `service_role` roles where privileges
@@ -192,9 +193,35 @@ begin
   perform pg_temp.set_sub(v_client, true, now() + interval '10 days');
   assert public.premium_access_for(v_client) and public.premium_source_for(v_client) = 'subscription',
     '2: a live subscription grants access';
+
+  -- Past its end. Only one the store is set to renew goes on counting, for 72
+  -- hours: the charge can reach us minutes or hours after the date.
   perform pg_temp.set_sub(v_client, true, now() - interval '1 minute');
-  assert not public.premium_access_for(v_client),
-    '2: a subscription past its end grants nothing, so a lost expiry event cannot keep access open';
+  assert public.premium_access_for(v_client) and public.premium_source_for(v_client) = 'subscription',
+    '2: a renewal that has not arrived yet does not lock the client who pays';
+  assert public.premium_ends_at_for(v_client) = now() - interval '1 minute',
+    '2: and the end it reports is still the date it was to renew on';
+  perform pg_temp.set_sub(v_client, true, now() - interval '71 hours');
+  assert public.premium_access_for(v_client) and public.premium_ends_at_for(v_client) = now() - interval '71 hours',
+    '2: nor 71 hours after the date';
+  perform pg_temp.set_sub(v_client, true, now() - interval '73 hours');
+  assert not public.premium_access_for(v_client) and public.premium_ends_at_for(v_client) is null,
+    '2: after 73 hours it does, so a lost expiry event cannot keep access open';
+  foreach v_s in array array['cancelled', 'billing_issue', 'expired'] loop
+    perform pg_temp.set_sub(v_client, true, now() - interval '1 minute');
+    update public.subscriptions set status = v_s where user_id = v_client;
+    assert not public.premium_access_for(v_client) and public.premium_ends_at_for(v_client) is null,
+      format('2: a %s subscription ends on its date', v_s);
+  end loop;
+  perform pg_temp.set_sub(v_client, true, now() - interval '1 minute');
+  update public.subscriptions set will_renew = false where user_id = v_client;
+  assert not public.premium_access_for(v_client) and public.premium_ends_at_for(v_client) is null,
+    '2: and so does one that will not renew';
+  perform pg_temp.set_sub(v_client, true, now() - interval '1 minute');
+  update public.subscriptions set is_premium = false where user_id = v_client;
+  assert not public.premium_access_for(v_client) and public.premium_ends_at_for(v_client) is null,
+    '2: and nothing waits for one that was revoked';
+
   perform pg_temp.set_sub(v_client, false, now() + interval '10 days');
   assert not public.premium_access_for(v_client), '2: is_premium = false closes access at once';
   delete from public.subscriptions where user_id = v_client;
@@ -221,10 +248,12 @@ begin
   -- ---- 3. Content and logging stay open for 72 hours after access ends -----------------------
 
   perform pg_temp.set_sub(v_client, true, now() - interval '71 hours');
+  update public.subscriptions set status = 'cancelled', will_renew = false where user_id = v_client;
   assert not public.premium_access_for(v_client) and public.premium_content_access_for(v_client),
     '3: 71 h after the end: no access, but the 72-hour grace is still open';
   perform pg_temp.set_sub(v_client, true, now() - interval '73 hours');
-  assert not public.premium_content_access_for(v_client), '3: 73 h after the end: the grace is over';
+  assert not public.premium_content_access_for(v_client),
+    '3: 73 h after the end: the grace is over, and the wait for a renewal is not followed by a second one';
 
   -- A refund (is_premium false) counts its grace from the sync that revoked it,
   -- not from the end of the paid period.
@@ -403,8 +432,9 @@ begin
   perform pg_temp.act_as(v_client);
   v_j := public.get_my_access();
   assert (v_j ->> 'has_access')::boolean and v_j -> 'subscription' ->> 'status' = 'cancelled'
-     and not (v_j -> 'subscription' ->> 'will_renew')::boolean,
-    '6: cancelled but still running: access, and the app can tell it is cancelled';
+     and not (v_j -> 'subscription' ->> 'will_renew')::boolean
+     and (v_j ->> 'access_ends_at')::timestamptz = now() + interval '10 days',
+    '6: cancelled but still running: access until its end, and the app can tell it is cancelled';
 
   perform pg_temp.act_as_owner();
   delete from public.subscriptions where user_id = v_client;
@@ -752,6 +782,24 @@ begin
   perform pg_temp.act_as(v_client);
   assert (public.get_my_access() ->> 'access_ends_at')::timestamptz = now() + interval '10 days',
     '13: a subscription ends at its access_until';
+
+  -- The renewal is late: the app and the panel are told the same, and what
+  -- access opens stays open.
+  perform pg_temp.act_as_owner();
+  perform pg_temp.set_sub(v_client, true, now() - interval '10 minutes');
+  assert public.is_being_coached(v_client), '13: while the renewal is late the coach''s notices go on';
+  perform pg_temp.act_as(v_client);
+  v_j := public.get_my_access();
+  assert (v_j ->> 'has_access')::boolean and v_j ->> 'source' = 'subscription'
+     and (v_j ->> 'access_ends_at')::timestamptz = now() - interval '10 minutes'
+     and v_j -> 'subscription' ->> 'status' = 'active',
+    '13: while the renewal is late the app is told: access, and the date it was to renew on';
+  assert public.has_premium_access(), '13: and what asks for access lets the client in';
+  perform pg_temp.act_as(v_coach);
+  assert (select c.has_access and c.source = 'subscription' and c.being_coached
+             and c.access_ends_at = now() - interval '10 minutes'
+            from public.coach_client_access() c where c.client_id = v_client),
+    '13: and so is the panel';
 
   perform pg_temp.act_as_owner();
   v_ts := public.coach_day_end(v_today + 30);

@@ -128,7 +128,7 @@ caller) is true when **any** of:
 | Source | Counts when |
 |---|---|
 | Coach | the caller's profile has `role = 'coach'` |
-| Store subscription | `subscriptions.is_premium` and `access_until > now()` |
+| Store subscription | `subscriptions.is_premium` and `access_until > now()`; one that is `active` and set to renew, for 72 hours more |
 | Coach-set membership | `memberships.status = 'active'` and (`expires_at` is null or `expires_at >=` the coach's local date) |
 
 With `enforced = false` it is true for everyone. `access_until` is the end of
@@ -137,13 +137,19 @@ later; it is checked against the clock on every read, so a lost expiry event
 cannot keep access open. `is_premium = false` (refund, revocation) closes access
 at once.
 
+The 72 hours are for a renewal that is late (added on 2026-12-28, migration
+`20261228150000_premium_late_renewals.sql`): Google Play can confirm one minutes
+or hours after its date
+([RevenueCat](https://www.revenuecat.com/docs/customers/google-play-renewal-extensions)),
+and the first rule locked a client who pays during that time. What says that it is
+over (an expiration, a cancellation, a refund, a failed charge) ends it at once.
+
 The other functions, all `SECURITY DEFINER`, `search_path = ''`:
 
 - `premium_content_access()`: `has_premium_access()`, plus **72 hours** after access
   ended. What the lock policies call, for reading the coach's content and for
   writing logs: a set or meal logged offline just before an expiry still syncs
-  just after it, a renewal the store processes late does not flicker the program
-  away, and the triggers that stamp a check-off or a set read the program as the
+  just after it, and the triggers that stamp a check-off or a set read the program as the
   client, so the write grace needs the read grace. The app still shows the locked
   state the moment access ends, because `get_my_access()` answers with the strict
   rule.
@@ -289,11 +295,12 @@ monthly tracked revenue.
 
 | RevenueCat's customer says | Row |
 |---|---|
+| its period ended less than 72 hours ago, and nothing says that it was cancelled, refunded or not charged | nothing is stored: the renewal may be on its way. An `EXPIRATION` event is applied all the same |
 | no `premium_access` entitlement, or the subscription is refunded | `is_premium = false`, `status = 'expired'` |
 | the entitlement is active (end, or grace end, in the future) | `is_premium = true`, `access_until` = the later of the two |
 | …and a billing issue is detected | `status = 'billing_issue'`, `will_renew = false` |
 | …and an unsubscribe is detected | `status = 'cancelled'`, `will_renew = false` |
-| …otherwise | `status = 'active'`, `will_renew = true` |
+| …otherwise | `status = 'active'`, `will_renew = true` (false for a grant from RevenueCat) |
 | product, store, sandbox flag, first and current purchase dates | `product_id`, `store`, `environment`, `started_at`, `current_period_started_at` |
 
 - **Responses.** RevenueCat treats only HTTP 200 as success, waits 60 seconds, and
@@ -426,7 +433,7 @@ No new page. Existing places learn the new facts.
   behavior transfers the subscription to the newer account; the transfer event
   re-reads both. The first account loses access.
 - **A lost, late or repeated event**: duplicates change nothing; `access_until`
-  ends access on its own; `sync-subscription` repairs a missed renewal. A
+  ends access on its own (72 hours later for one that was to renew); `sync-subscription` repairs a missed renewal. A
   cancellation can reach us up to about two hours late, so «cancelada» may show
   late. Harmless.
 - **Cancelled, then reactivated in the store**: `UNCANCELLATION` restores `active`;
@@ -586,8 +593,7 @@ editor beyond «Dar acceso ahora».
    the AI insight stay open to everyone, because a new client must finish
    onboarding before they can subscribe.
 6. The coach's content and the five logging tables stay open for 72 hours after
-   access ends: offline logs do not vanish, a late store renewal does not flicker
-   the program away, and the stamp triggers must read the program to accept a
+   access ends: offline logs do not vanish, and the stamp triggers must read the program to accept a
    check-off. The app shows the locked state the moment access ends; only the
    database is lenient. (Found while testing: the first design locked reads at
    once, which made the write grace impossible.)

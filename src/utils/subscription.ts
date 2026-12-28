@@ -130,8 +130,8 @@ export function effectiveAccess(
 
 /** How long past its period end a renewing subscription still counts on the
     local clock when the app has not heard of the renewal (a late webhook, a
-    phone with no signal). The database gives content the same 72 h
-    (premium_content_access), so a renewal that is a little late does not take
+    phone with no signal). The database counts it for the same 72 h
+    (premium_source_for), so a renewal that is a little late does not take
     the program away. */
 export const RENEWAL_GRACE_MS = 72 * 3_600_000;
 
@@ -209,13 +209,17 @@ export function storeMayCharge(access: MyAccess | null, now: Date): boolean {
   return subscription.status === "active" && subscription.will_renew;
 }
 
-/** A store subscription grants access right now (whether or not the switch is on). */
+/** A store subscription grants access right now (whether or not the switch is
+    on). One whose renewal is late still does, as on the server: a client whose
+    payment is on its way must not be offered to pay again. */
 export function isSubscribed(access: MyAccess | null, now: Date): boolean {
   const subscription = access?.subscription;
   if (subscription == null || !subscription.is_premium) return false;
   if (subscription.access_until === "infinity") return true;
   const until = timeOf(subscription.access_until);
-  return until != null && until > now.getTime();
+  if (until == null) return false;
+  const renews = subscription.status === "active" && subscription.will_renew;
+  return now.getTime() < until + (renews ? RENEWAL_GRACE_MS : 0);
 }
 
 /**

@@ -129,6 +129,52 @@ function newestProduct(subscriptions: Bag): string | null {
   return best;
 }
 
+/** The parts of RevenueCat's `subscriber` that say what is true of the entitlement. Never throws. */
+function readSubscriber(subscriber: unknown) {
+  const root = obj(subscriber);
+  const entitlement = obj(obj(root.entitlements)[ENTITLEMENT_ID]);
+  const subscriptions = obj(root.subscriptions);
+  const productId = str(entitlement.product_identifier) ?? newestProduct(subscriptions);
+  const sub = productId === null ? {} : obj(subscriptions[productId]);
+  return {
+    entitlement,
+    hasEntitlement: Object.keys(entitlement).length > 0,
+    productId,
+    sub,
+    /** The end of the paid period. */
+    expires: date(entitlement.expires_date) ?? date(sub.expires_date),
+    grace: date(entitlement.grace_period_expires_date) ?? date(sub.grace_period_expires_date),
+    refunded: str(sub.refunded_at) !== null,
+    cancelled: str(sub.unsubscribe_detected_at) !== null,
+    chargeFailed: str(sub.billing_issues_detected_at) !== null,
+    /** Given from RevenueCat's dashboard: nobody pays for it, so it never renews. */
+    granted: str(sub.store) === 'promotional',
+  };
+}
+
+/** How long a renewal may take to arrive after its date. premium_source_for (the
+ * database) goes on counting the subscription for the same 72 hours. */
+const RENEWAL_WAIT_MS = 72 * 3_600_000;
+
+/**
+ * The paid period is over and the store was to renew it, but RevenueCat does
+ * not know yet whether it did. Google Play can confirm a renewal minutes or
+ * hours after its date, and until then the customer shows the old period
+ * (https://www.revenuecat.com/docs/customers/google-play-renewal-extensions).
+ * Read as it stands, that is an expired subscription, and storing it would lock
+ * a client who pays: whoever syncs stores nothing and waits. False for all that
+ * is really over (cancelled, refunded, a failed charge, a grant), and after
+ * RENEWAL_WAIT_MS without news. Never throws.
+ */
+export function awaitsRenewal(subscriber: unknown, now: Date): boolean {
+  const { sub, expires, grace, refunded, cancelled, chargeFailed, granted } = readSubscriber(subscriber);
+  // A grace means that a charge failed, whether it is still running or not.
+  if (Object.keys(sub).length === 0 || expires === null || grace !== null) return false;
+  if (refunded || cancelled || chargeFailed || granted) return false;
+  const late = now.getTime() - expires.getTime();
+  return late >= 0 && late < RENEWAL_WAIT_MS;
+}
+
 /**
  * What RevenueCat's `subscriber` (from GET /v1/subscribers/{id}) means for the
  * row. Access is the `premium_access` entitlement being live: open-ended, or
@@ -137,20 +183,12 @@ function newestProduct(subscriptions: Bag): string | null {
  * not access, while an explicit null is an open-ended grant. Never throws.
  */
 export function patchFromSubscriber(subscriber: unknown, appUserId: string, now: Date): SubscriptionPatch {
-  const root = obj(subscriber);
-  const entitlement = obj(obj(root.entitlements)[ENTITLEMENT_ID]);
-  const subscriptions = obj(root.subscriptions);
-  const hasEntitlement = Object.keys(entitlement).length > 0;
-
-  const productId = str(entitlement.product_identifier) ?? newestProduct(subscriptions);
-  const sub = productId === null ? {} : obj(subscriptions[productId]);
+  const { entitlement, hasEntitlement, productId, sub, expires, grace, refunded, cancelled, chargeFailed, granted } =
+    readSubscriber(subscriber);
 
   // Strictly null: a missing key is not an open-ended grant.
   const openEnded = hasEntitlement && entitlement.expires_date === null;
   const entExpires = date(entitlement.expires_date);
-  const subExpires = date(sub.expires_date);
-  const grace = date(entitlement.grace_period_expires_date) ?? date(sub.grace_period_expires_date);
-  const refunded = str(sub.refunded_at) !== null;
 
   const nowMs = now.getTime();
   const live =
@@ -162,7 +200,7 @@ export function patchFromSubscriber(subscriber: unknown, appUserId: string, now:
 
   // The latest end we know of. Once access is gone it is clamped to now, so a
   // refund (a future period end, but no access) counts its grace from here.
-  const end = later(entExpires ?? subExpires, grace);
+  const end = later(expires, grace);
   let accessUntil: string;
   if (live && openEnded) accessUntil = 'infinity';
   else if (live && end !== null) accessUntil = end.toISOString();
@@ -170,9 +208,9 @@ export function patchFromSubscriber(subscriber: unknown, appUserId: string, now:
 
   const status: SubscriptionPatch['status'] = !live
     ? 'expired'
-    : str(sub.billing_issues_detected_at) !== null
+    : chargeFailed
       ? 'billing_issue'
-      : str(sub.unsubscribe_detected_at) !== null
+      : cancelled
         ? 'cancelled'
         : 'active';
 
@@ -182,10 +220,10 @@ export function patchFromSubscriber(subscriber: unknown, appUserId: string, now:
     environment: sub.is_sandbox === true ? 'sandbox' : 'production',
     status,
     is_premium: live,
-    will_renew: status === 'active',
+    will_renew: status === 'active' && !granted,
     started_at: iso(date(sub.original_purchase_date) ?? date(entitlement.purchase_date)),
     current_period_started_at: iso(date(sub.purchase_date) ?? date(entitlement.purchase_date)),
-    expires_at: iso(entExpires ?? subExpires),
+    expires_at: iso(expires),
     grace_expires_at: iso(grace),
     access_until: accessUntil,
     rc_app_user_id: appUserId,

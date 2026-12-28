@@ -112,9 +112,11 @@ What this means when working here:
   Apple or Google has run** (no store products yet). A build takes
   `EXPO_PUBLIC_REVENUECAT_IOS_KEY` / `_ANDROID_KEY` per EAS environment (a Test
   Store `test_…` key only in `development`). A subscription that is active and
-  set to renew is not locked at its period end (the app counts it for 72 h more
-  and, if the renewal has not arrived five minutes after the end, asks
-  `sync-subscription`); while the switch is off a client without a program or
+  set to renew is not locked at its period end: a store can confirm a renewal
+  hours late, so the database and the app count it for 72 h more (and, if it has
+  not arrived five minutes after the end, the app asks `sync-subscription`,
+  which stores nothing while RevenueCat still shows the old period). While the
+  switch is off a client without a program or
   plan can still ask for one (`requestsEnabledWhileOpen: true` in
   `use-content-gate.ts`: release builds hid the button until the panel part
   below existed, so deploy the panel before that app build). The panel part is

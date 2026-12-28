@@ -331,13 +331,20 @@ begin
   perform public.log_premium_clock();
   assert pg_temp.since(v_beto, v_top) = '', '6: once, not every hour';
 
-  -- A renewal the store sends late is not an end: the job waits 72 hours for its word.
+  -- A renewal the store sends late is not an end: 72 hours are waited for its word,
+  -- by the job and by whatever touches the row meanwhile.
   perform pg_temp.sync(v_ana, 'active', v_end);
+  v_top := pg_temp.top();
   update public.subscriptions set access_until = now() - interval '71 hours' where user_id = v_ana;
+  assert pg_temp.since(v_ana, v_top) = '', '6: a renewal that is late does not turn Premium off';
+  perform public.log_premium_clock();
+  assert pg_temp.since(v_ana, v_top) = '', '6: 71 hours after the end the job still waits for the store';
+  -- One that was cancelled ends on its date; the job gives its last event the same time to arrive.
+  update public.subscriptions set status = 'cancelled', will_renew = false where user_id = v_ana;
   delete from public.premium_log where client_id = v_ana and kind = 'premium_off';
   v_top := pg_temp.top();
   perform public.log_premium_clock();
-  assert pg_temp.since(v_ana, v_top) = '', '6: 71 hours after the end the job still waits for the store';
+  assert pg_temp.since(v_ana, v_top) = '', '6: 71 hours after a cancelled one ended the job still waits for the store';
   update public.subscriptions set access_until = now() - interval '73 hours' where user_id = v_ana;
   delete from public.premium_log where client_id = v_ana and kind = 'premium_off';
   v_top := pg_temp.top();

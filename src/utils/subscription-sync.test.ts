@@ -35,6 +35,8 @@ function harness(opts: {
   signingSecret?: string | undefined;
   recordThrows?: boolean;
   slot?: boolean;
+  /** RevenueCat's answer holds a period that ended this many hours ago, and nothing says that it is over. */
+  endedHoursAgo?: number;
 } = {}) {
   let reads = 0;
   const calls = {
@@ -48,12 +50,13 @@ function harness(opts: {
   };
   const known = new Set(opts.known ?? [U1, U2]);
   const clock = () => BASE + reads * 1000;
+  const expires = new Date(opts.endedHoursAgo === undefined ? BASE + 25 * 86_400_000 : BASE - opts.endedHoursAgo * 3_600_000).toISOString();
   const subscriber = {
     entitlements: {
       premium_access: {
         product_identifier: "hokage_monthly",
         purchase_date: new Date(BASE - 5 * 86_400_000).toISOString(),
-        expires_date: new Date(BASE + 25 * 86_400_000).toISOString(),
+        expires_date: expires,
         grace_period_expires_date: null,
       },
     },
@@ -63,7 +66,7 @@ function harness(opts: {
         is_sandbox: true,
         original_purchase_date: new Date(BASE - 35 * 86_400_000).toISOString(),
         purchase_date: new Date(BASE - 5 * 86_400_000).toISOString(),
-        expires_date: new Date(BASE + 25 * 86_400_000).toISOString(),
+        expires_date: expires,
       },
     },
   };
@@ -268,6 +271,27 @@ describe("handleWebhook: what is recorded and re-read", () => {
     assert.equal(r.status, 500);
   });
 
+  it("stores nothing, and is done, while the store has not said whether the period renewed", async () => {
+    for (const type of ["PRODUCT_CHANGE", "SUBSCRIPTION_PAUSED", "CANCELLATION", "RENEWAL", "SOMETHING_NEW"]) {
+      const { deps, calls } = harness({ endedHoursAgo: 1 });
+      const r = await handleWebhook(deps, post(envelope(event({ type }))));
+      assert.equal(r.status, 200, type);
+      assert.deepEqual(calls.fetched, [U1], type);
+      assert.equal(calls.applied.length, 0, type);
+      assert.equal(calls.finish.at(-1)?.outcome, "synced", type);
+    }
+  });
+
+  it("ends it at once when RevenueCat says it expired", async () => {
+    const { deps, calls } = harness({ endedHoursAgo: 1 });
+    const r = await handleWebhook(deps, post(envelope(event({ type: "EXPIRATION" }))));
+    assert.equal(r.status, 200);
+    assert.equal(calls.applied.length, 1);
+    assert.equal(calls.applied[0].patch.status, "expired");
+    assert.equal(calls.applied[0].patch.is_premium, false);
+    assert.equal(calls.applied[0].eventId, "evt_1");
+  });
+
   it("counts a stale answer as handled", async () => {
     const { deps, calls } = harness({ apply: "stale" });
     const r = await handleWebhook(deps, post(envelope(event())));
@@ -294,6 +318,16 @@ describe("syncUser and syncOwnAccount", () => {
     assert.equal(await syncOwnAccount(deps, U1), "cooldown");
     assert.deepEqual(calls.slots, [U1]);
     assert.equal(calls.fetched.length, 0);
+  });
+
+  it("changes nothing for a client whose renewal the store has not confirmed yet, and ends it after 72 hours", async () => {
+    const late = harness({ endedHoursAgo: 71 });
+    assert.equal(await syncOwnAccount(late.deps, U1), "waiting");
+    assert.deepEqual(late.calls.fetched, [U1]);
+    assert.equal(late.calls.applied.length, 0);
+    const over = harness({ endedHoursAgo: 73 });
+    assert.equal(await syncOwnAccount(over.deps, U1), "applied");
+    assert.equal(over.calls.applied[0].patch.is_premium, false);
   });
 
   it("takes the slot for the caller's own id, then re-reads that account", async () => {
