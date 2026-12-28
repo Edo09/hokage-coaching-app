@@ -161,10 +161,11 @@ function SetRow({
   };
 
   // Read only, the fields sit flat on the card's fill and their values dim:
-  // shown, not waiting for input.
+  // shown, not waiting for input. min-w-0: a web <input> won't shrink below its
+  // own width without it, and pushed the RIR off phone-sized screens.
   const inputCls = readOnly
-    ? "flex-1 rounded-md bg-surface-elevated px-2 py-1.5 text-[13px] text-content-tertiary border border-border"
-    : "flex-1 rounded-md bg-surface px-2 py-1.5 text-[13px] text-content-primary border border-border";
+    ? "flex-1 min-w-0 rounded-md bg-surface-elevated px-2 py-1.5 text-[13px] text-content-tertiary border border-border"
+    : "flex-1 min-w-0 rounded-md bg-surface px-2 py-1.5 text-[13px] text-content-primary border border-border";
 
   return (
     <View className="flex-row items-center gap-2">
