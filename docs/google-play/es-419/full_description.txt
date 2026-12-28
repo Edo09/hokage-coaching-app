@@ -1,0 +1,35 @@
+The Hokage Coaching App es la app de entrenamiento y nutrición de The Hokage Coaching. Tu coach prepara tu programa y tu plan de comidas. Tú los sigues desde el teléfono, registras lo que haces y ves tu avance.
+
+Entrenamiento
+• Tu programa por semanas y días, con las series, repeticiones, esfuerzo (RIR) y descanso de cada ejercicio.
+• Registro del peso y las repeticiones de cada serie, en kilos o en libras, con lo que hiciste la semana anterior a la vista.
+• Temporizador de descanso con sonido y vibración, también con la pantalla bloqueada si le das permiso.
+• Un resumen al completar el día y aviso de tus nuevos récords.
+
+Nutrición
+• Tu plan de comidas del día, con opciones para cada comida y lista de compras.
+• Registro de lo que comes: eliges la opción de tu plan o escribes otra cosa y, si quieres, añades una foto.
+• Calorías, proteína, carbohidratos y grasa del día junto a las metas de tu plan. Son estimaciones hechas con inteligencia artificial y pueden no ser exactas.
+• Los suplementos que tu coach incluya, para marcarlos cada día.
+
+Progreso
+• Tu peso, tu volumen de entrenamiento y tus récords, semana a semana.
+• Un mapa de los músculos que trabajaste.
+• Un análisis breve de tu semana.
+
+También
+• Puedes registrar tus series y comidas sin conexión: se guardan y se envían cuando vuelve internet.
+• Recordatorios de tus días de entreno y avisos cuando tu coach te asigna o cambia un plan.
+• En español e inglés, con modo claro y oscuro.
+• Sin publicidad.
+
+Suscripción
+Para pedirle a tu coach un programa o un plan de nutrición, y para usar los que te asigne, necesitas una suscripción activa. Puede ser mensual, trimestral o anual. El precio aparece en la app antes de comprar. El cobro se hace a tu cuenta de Google Play y la suscripción se renueva automáticamente hasta que la canceles. Puedes cancelarla en Google Play cuando quieras. Desinstalar la app o eliminar tu cuenta no cancela la suscripción.
+
+Salud
+Esta app no es un dispositivo médico y no diagnostica, trata, cura ni previene ninguna enfermedad o condición médica. Consulta a un profesional de la salud antes de empezar un programa de ejercicio o cambiar tu alimentación, sobre todo si tienes una lesión o una enfermedad, tomas medicamentos o estás embarazada.
+
+Tus datos
+Puedes eliminar tu cuenta y tus datos en Configuración, dentro de la app. Política de privacidad: https://hokage-web-panel.vercel.app/privacidad.html
+
+Para personas de 18 años o más.

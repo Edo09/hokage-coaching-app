@@ -1,0 +1,4 @@
+Primera versión.
+• Tu programa de entrenamiento y tu plan de nutrición, hechos por tu coach.
+• Registro de series, comidas, suplementos y peso.
+• Temporizador de descanso, récords y mapa de músculos.
