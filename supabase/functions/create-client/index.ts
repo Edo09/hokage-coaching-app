@@ -1,9 +1,9 @@
 // Coach Admin Panel — creates a client login. The only operation the panel
-// cannot do with the anon key: auth.admin.createUser needs the service-role
-// key, which must never reach the browser. See docs/ADMIN_WEB_DB_CONNECTION.md §6.
+// cannot do with the public key: auth.admin.createUser needs the secret key,
+// which must never reach the browser. See docs/ADMIN_WEB_DB_CONNECTION.md §6.
 //
-// Deploy (SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY are
-// provided to functions automatically):
+// Deploy (SUPABASE_URL and the API keys are provided to functions
+// automatically):
 //   supabase functions deploy create-client --project-ref rzgwkwxskrovxnnymxqo
 // and set ALLOWED_ORIGINS once for the project (see ../_shared/cors.ts).
 

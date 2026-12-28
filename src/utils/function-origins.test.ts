@@ -21,8 +21,8 @@ const COACH = ["create-client", "generate-nutrition-plan", "generate-program", "
 const ENV: Record<string, string> = {
   ALLOWED_ORIGINS: PANEL,
   SUPABASE_URL: PROJECT,
-  SUPABASE_ANON_KEY: "anon",
-  SUPABASE_SERVICE_ROLE_KEY: "service",
+  SUPABASE_PUBLISHABLE_KEYS: '{"default":"public"}',
+  SUPABASE_SECRET_KEYS: '{"default":"secret"}',
 };
 
 type Serve = (req: Request) => Promise<Response>;

@@ -29,11 +29,17 @@ What this means when working here:
 ## Infrastructure
 
 - Mobile app (Expo) and the coach web panel (`hokage-web-panel`, Vite SPA) both
-  talk to Supabase project `rzgwkwxskrovxnnymxqo` with the anon key; RLS is the
-  security boundary and the coach is the profile with `role = 'coach'`
-  (`is_coach()`). See `docs/ADMIN_WEB_DB_CONNECTION.md`.
+  talk to Supabase project `rzgwkwxskrovxnnymxqo` with the public key
+  (`sb_publishable_…`); RLS is the security boundary and the coach is the profile
+  with `role = 'coach'` (`is_coach()`). See `docs/ADMIN_WEB_DB_CONNECTION.md`.
 - App env: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_KEY` (EAS). Panel env:
   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
+- API keys in the Edge Functions: `apiKey()` in `supabase/functions/_shared/coach.ts`
+  takes the one named `default` from `SUPABASE_PUBLISHABLE_KEYS` (with the caller's
+  token) or `SUPABASE_SECRET_KEYS` (acts as the `service_role`). Do not read
+  `SUPABASE_ANON_KEY` or `SUPABASE_SERVICE_ROLE_KEY`: Supabase documents them as the
+  legacy keys, which it retires in early 2027. How to replace a leaked key:
+  `docs/ADMIN_WEB_DB_CONNECTION.md` §6.10.
 - Clients can register themselves in the app (email/password). On 2026-11-07
   the hosted Supabase Auth setting “Allow new users to sign up” was switched
   on, and “Confirm email” is off, so a new account signs in at once, unverified.

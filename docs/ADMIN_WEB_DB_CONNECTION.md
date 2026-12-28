@@ -17,17 +17,17 @@ The security model rests on three facts already enforced in the database:
 
 1. **RLS is the boundary, not the client.** Every table has Row-Level Security enabled. What a request can read/write is decided by Postgres based on the caller's JWT — never by trusting the browser.
 2. **The coach's power comes from their role, via `is_coach()`.** There is exactly one coach (the gym owner). Their `profiles.role = 'coach'`. A security-definer function `public.is_coach()` returns true for that account, and additive RLS policies grant the coach **full CRUD across every client's data**. Clients (`role = 'user'`) stay scoped to their own rows.
-3. **The anon key is public and safe to ship in the browser.** It grants *nothing* on its own — every request is still filtered by RLS against the signed-in user's JWT. The **service-role key is never shipped to the browser**; it lives only inside one server-side Edge Function (§6).
+3. **The public key (`sb_publishable_…`) is safe to ship in the browser.** It grants *nothing* on its own — every request is still filtered by RLS against the signed-in user's JWT. The **secret key (`sb_secret_…`), which acts as the `service_role`, is never shipped to the browser**; only the server-side Edge Functions have it (§6.10).
 
 ```
-┌─────────────────────────┐         anon key + coach JWT
+┌─────────────────────────┐         public key + coach JWT
 │  Admin Web Panel (SPA)  │  ───────────────────────────────►  ┌──────────────────┐
 │  @supabase/supabase-js  │        RLS: is_coach() = true       │  Supabase (Postgres) │
 └─────────────────────────┘  ◄───────────────────────────────  │  RLS-enforced        │
             │                                                    └──────────────────┘
             │  functions.invoke('create-client')  (coach JWT)            ▲
             ▼                                                             │ service role
-┌─────────────────────────┐   SUPABASE_SERVICE_ROLE_KEY (secret)         │ (server only)
+┌─────────────────────────┐   SUPABASE_SECRET_KEYS (secret)              │ (server only)
 │  Edge Function          │  ──────────────────────────────────────────►┘
 │  create-client          │   auth.admin.createUser(...)
 └─────────────────────────┘
@@ -37,16 +37,16 @@ The security model rests on three facts already enforced in the database:
 
 ## 2. Environment & Setup
 
-The web panel reuses the **same project URL** and **same anon key** as the mobile app (mobile reads them as `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_KEY`). For Vite, expose them with the `VITE_` prefix.
+The web panel reuses the **same project URL** and **same public key** as the mobile app (mobile reads them as `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_KEY`). For Vite, expose them with the `VITE_` prefix.
 
 `.env` (Vite):
 
 ```dotenv
 VITE_SUPABASE_URL=https://<your-project-ref>.supabase.co
-VITE_SUPABASE_ANON_KEY=<anon public key>
+VITE_SUPABASE_ANON_KEY=<publishable key, sb_publishable_…>
 ```
 
-Both values are found in the Supabase dashboard → **Project Settings → API**. The anon key is the **`anon` `public`** key — do **not** use the `service_role` key here.
+Both values are found in the Supabase dashboard (the key in **Settings → API Keys**). It is the **publishable** key, although the variable keeps its old name: do **not** use a secret key here, nor the legacy `anon` key, which is going away (§6.10).
 
 Install and create a single shared client:
 
@@ -72,7 +72,7 @@ export const supabase = createClient(
 );
 ```
 
-> **Never** create a browser client with the service-role key. That key bypasses RLS entirely; in a public SPA it would hand every visitor full database access.
+> **Never** create a browser client with a secret key. That key bypasses RLS entirely; in a public SPA it would hand every visitor full database access.
 
 ---
 
@@ -278,7 +278,7 @@ await supabase
 
 ## 6. Client Accounts (the one server-side piece)
 
-Creating a login and resetting a forgotten password are the **only** operations that cannot run in the browser: they need the Supabase Admin API (`auth.admin.*`), which requires the **service-role key**. That key must never touch the SPA, so both live in Supabase **Edge Functions** in this repo:
+Creating a login and resetting a forgotten password are the **only** operations that cannot run in the browser: they need the Supabase Admin API (`auth.admin.*`), which requires a **secret key**. That key must never touch the SPA, so both live in Supabase **Edge Functions** in this repo:
 
 | Function | Body | Returns | Does |
 |---|---|---|---|
@@ -299,7 +299,7 @@ supabase functions deploy reset-client-password --project-ref rzgwkwxskrovxnnymx
 supabase secrets set ALLOWED_ORIGINS=https://<panel-domain> --project-ref rzgwkwxskrovxnnymxqo
 ```
 
-`SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are provided to functions automatically (the CLI refuses to set `SUPABASE_*` secrets). Until `ALLOWED_ORIGINS` is set, every browser call is refused with `origin not allowed`.
+`SUPABASE_URL` and the API keys (§6.10) are provided to functions automatically (the CLI refuses to set `SUPABASE_*` secrets). Until `ALLOWED_ORIGINS` is set, every browser call is refused with `origin not allowed`.
 
 `reset-client-password` reads the target's `profiles.role` with the service role, which `profiles` was never granted: apply `supabase/migrations/20261107120000_profiles_service_role_read.sql`, or every reset fails with `permission denied for table profiles`.
 
@@ -544,11 +544,37 @@ Known limits: the web build and old app builds cannot sell anything (clients the
 
 There is nothing to set up: no secret and no migration, and a push to `main` deploys it. Tests: `npm test` covers the function's logic and its wiring to Supabase (`src/utils/delete-account-function.test.ts`, `src/utils/delete-account-wiring.test.ts`) and the app's side (`src/lib/delete-account.test.ts`, `src/lib/photo-queue.test.ts`). Design: `docs/superpowers/specs/2026-12-23-delete-account-design.md`.
 
+### 6.10 The functions' API keys
+
+Supabase hands every function the project's keys in two JSON dictionaries, key by name. `apiKey()` in `supabase/functions/_shared/coach.ts` is the only code that reads them; it takes the key that `KEY_NAMES` says, `default` in both.
+
+| Variable | Key | Acts as |
+|---|---|---|
+| `SUPABASE_PUBLISHABLE_KEYS` | the public one (`sb_publishable_…`), the same the app and the panel carry | whoever the caller's token says, so RLS applies |
+| `SUPABASE_SECRET_KEYS` | the secret one (`sb_secret_…`) | the `service_role`, which RLS does not stop |
+
+- **The two variables with the old names are not read.** Supabase documents `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` as the legacy keys (`anon`, `service_role`), which it will retire in early 2027. Here they too held the new keys when measured on 2026-12-28, so nothing of Hokage's depended on the legacy ones. That fits the project's age (it is from April 2026, and projects created since November 2025 come without usable legacy keys), but Supabase's documentation does not say so, nor whether the two variables will stay.
+- **Which key a request came with** is in the gateway's log (`edge_logs`, about one day): `request.sb.apikey.apikey.prefix` is the start of the new key. On 2026-12-28 every request had one, except those that need none and Realtime, whose key travels in the address.
+- **The platform's own token check** (every function deployed without `--no-verify-jwt`) does not depend on these keys: it looks at the signature of the user's token. A call with only the public key gets through it, so each function still has to ask who is calling.
+- **To check both keys at once,** after a deploy for example: reset a test client's password from the panel, which uses the two.
+- **`@supabase/server`,** the package Supabase's guide recommends for this, is not used. It takes a token as good without asking Auth, so a client whose session ended or whose account is gone would get in until the token runs out. These functions ask (`auth.getUser()`), and `delete-account` needs the difference (§6.9).
+
+**To replace the secret key** (a leak, for example), in this order:
+
+1. Create another one, with a new name, in the dashboard (Settings → API Keys).
+2. Put that name in `KEY_NAMES.SUPABASE_SECRET_KEYS`, and in the three tests that hand the functions that dictionary (`function-keys`, `function-origins` and `delete-account-wiring`, in `src/utils`).
+3. Push, and wait until «Deploy Edge Functions» is green: the functions change one by one.
+4. Check, as above. Only then delete the old key, which cannot be undone.
+
+Deleted first, the old key stops every function that acts as the server until step 3 is done. If somebody is already using the leaked key, delete it first all the same.
+
+Tests: `src/utils/function-keys.test.ts` runs every function in a project that hands them only the two dictionaries, and pins as whom each one asks. A new function fails there until it is added to that list by hand.
+
 ## 7. Security Checklist
 
-- [ ] **Service-role key is never in the SPA** — only inside the Edge Functions (§6).
+- [ ] **The secret key is never in the SPA** — only inside the Edge Functions (§6.10).
 - [ ] **No model keys in the SPA or the app** — `GEMINI_API_KEY` / `GROQ_API_KEY` are function secrets only (§6.3, §6.4); no `EXPO_PUBLIC_*` / `VITE_*` AI keys in `.env` files or EAS.
-- [ ] The SPA uses the **anon** key; all access is mediated by RLS.
+- [ ] The SPA uses the **public** key; all access is mediated by RLS.
 - [ ] Post-login **`role === 'coach'` guard** on every admin route (`assertCoach`).
 - [ ] The Edge Functions **verify the caller is a coach** before using the service role.
 - [ ] Rely on RLS for data isolation — do **not** re-implement authorization in the browser (belt-and-suspenders UI checks are fine, but the DB is the boundary).

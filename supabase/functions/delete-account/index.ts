@@ -14,7 +14,7 @@
 //   supabase functions deploy delete-account --project-ref rzgwkwxskrovxnnymxqo
 
 import { createClient, isAuthSessionMissingError } from 'jsr:@supabase/supabase-js@2';
-import { adminClient, callerClient } from '../_shared/coach.ts';
+import { adminClient, apiKey, callerClient } from '../_shared/coach.ts';
 import { json, withCors } from '../_shared/cors.ts';
 import { type DeleteAccountDeps, handleDeleteAccount, PAGE } from '../_shared/delete-account.ts';
 
@@ -60,7 +60,7 @@ function accountDeps(req: Request): DeleteAccountDeps {
       return data?.role ?? null;
     },
     checkPassword: async ({ id, email }, password) => {
-      const auth = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+      const auth = createClient(Deno.env.get('SUPABASE_URL')!, apiKey('SUPABASE_PUBLISHABLE_KEYS'), {
         auth: { persistSession: false, autoRefreshToken: false },
       }).auth;
       const { data, error } = await auth.signInWithPassword({ email, password });

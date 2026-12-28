@@ -45,7 +45,7 @@ async function network(input: string | URL | Request, init?: RequestInit): Promi
   const method = init?.method ?? "GET";
   const headers = new Headers(init?.headers);
   const bearer = (headers.get("Authorization") ?? "").replace("Bearer ", "");
-  const key = bearer === "service" || bearer === "anon" ? bearer : "caller";
+  const key = bearer === "secret" || bearer === "public" ? bearer : "caller";
   const body = init?.body == null ? null : JSON.parse(String(init.body));
 
   if (path === "/auth/v1/user") {
@@ -91,7 +91,11 @@ async function network(input: string | URL | Request, init?: RequestInit): Promi
 // follow it: the function uses Deno's globals, which the app's tsconfig lacks.
 let serve: (req: Request) => Promise<Response>;
 const MODULE: string = "@/supabase/functions/delete-account/index";
-const ENV: Record<string, string> = { SUPABASE_URL: PROJECT, SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "service" };
+const ENV: Record<string, string> = {
+  SUPABASE_URL: PROJECT,
+  SUPABASE_PUBLISHABLE_KEYS: '{"default":"public"}',
+  SUPABASE_SECRET_KEYS: '{"default":"secret"}',
+};
 const realFetch = globalThis.fetch;
 before(async () => {
   // What the function writes in its log: kept out of the test report.
@@ -146,7 +150,7 @@ describe("the delete-account function, wired to Supabase", () => {
   it("deletes the account of the token, and only that one", async () => {
     assert.deepEqual(await ask("clave"), DELETED);
     anaIsGone();
-    assert.deepEqual(world.did, ["password of ana@example.test (anon)", "remove 2 (service)", "delete ana (service)"]);
+    assert.deepEqual(world.did, ["password of ana@example.test (public)", "remove 2 (secret)", "delete ana (secret)"]);
   });
 
   it("takes another client's password for a wrong one", async () => {
@@ -168,7 +172,7 @@ describe("the delete-account function, wired to Supabase", () => {
     untouched();
     assert.deepEqual(await ask("clave"), DELETED);
     anaIsGone();
-    assert.ok(world.did.includes("read ana (service)"));
+    assert.ok(world.did.includes("read ana (secret)"));
   });
 
   it("says deleted for an account that is already gone, and asks for nothing else", async () => {
@@ -213,6 +217,6 @@ describe("the delete-account function, wired to Supabase", () => {
   it("is fine when another request deleted the account first", async () => {
     world.accounts.delete(ANA);
     assert.deepEqual(await ask("clave"), DELETED);
-    assert.equal(world.did.at(-1), "delete ana (service)");
+    assert.equal(world.did.at(-1), "delete ana (secret)");
   });
 });

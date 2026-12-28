@@ -3,7 +3,7 @@
 // so the coach resets it here and shares the new password over WhatsApp,
 // exactly like when the account was created (see ../create-client).
 //
-// Deploy (service-role key etc. are provided to functions automatically):
+// Deploy (the API keys are provided to functions automatically):
 //   supabase functions deploy reset-client-password --project-ref rzgwkwxskrovxnnymxqo
 // and set ALLOWED_ORIGINS once for the project (see ../_shared/cors.ts).
 
