@@ -12,7 +12,8 @@
 # REVENUECAT_WEBHOOK_SIGNING_SECRET) are not set here: set them in the
 # dashboard (Edge Functions → Secrets).
 # ESTIMATE_MEAL_SECRET also goes in Vault, with estimate-meal's URL
-# (docs/ADMIN_WEB_DB_CONNECTION.md §6.6). The Premium ones: §6.7.
+# (docs/ADMIN_WEB_DB_CONNECTION.md §6.6); delete-orphan-photos uses the same
+# one (§6.8). The Premium ones: §6.7.
 
 name: Deploy Edge Functions
 
@@ -63,6 +64,10 @@ jobs:
           # estimate-meal is called by the database (pg_net) with its own secret, not a user JWT.
           echo "::group::estimate-meal"
           supabase functions deploy estimate-meal --project-ref "$PROJECT_REF" --no-verify-jwt
+          echo "::endgroup::"
+          # delete-orphan-photos too, with the same secret.
+          echo "::group::delete-orphan-photos"
+          supabase functions deploy delete-orphan-photos --project-ref "$PROJECT_REF" --no-verify-jwt
           echo "::endgroup::"
           # revenuecat-webhook is called by RevenueCat with its own secret, not a user JWT.
           echo "::group::revenuecat-webhook"

@@ -1,8 +1,9 @@
 // Shared-secret helpers for the Edge Functions that are called with a secret
-// instead of a Supabase token: estimate-meal (the database, header
-// x-estimate-secret) and revenuecat-webhook (RevenueCat, header Authorization
-// and, optionally, a signature). No imports, so Deno and `npm test` both load
-// it (src/utils/secret.test.ts).
+// instead of a Supabase token: estimate-meal and delete-orphan-photos (the
+// database, headers x-estimate-secret and x-database-secret) and
+// revenuecat-webhook (RevenueCat, header Authorization and, optionally, a
+// signature). No imports, so Deno and `npm test` both load it
+// (src/utils/secret.test.ts).
 
 /** Compares two secrets in time that doesn't depend on where they differ. */
 export function sameSecret(a: string, b: string): boolean {

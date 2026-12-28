@@ -140,6 +140,17 @@ What this means when working here:
   account is refused. A new table with clients' data must cascade too, and a new
   bucket with clients' files needs its own step there. See
   `docs/ADMIN_WEB_DB_CONNECTION.md` §6.9.
+- Photos of deleted accounts: an account deleted by hand in the Supabase
+  dashboard loses its rows but not its files, and the privacy page promises the
+  meal photos go within 30 days of the request. A daily `pg_cron` job has the
+  Edge Function `delete-orphan-photos` remove from `meal-photos` every photo
+  whose account is no longer in `auth.users`, for good; photos of an existing
+  account are never touched, used by a meal or not. Never keep anything else
+  there in a folder named with another uuid: it would be deleted as a leftover.
+  It shares `estimate-meal`'s secret. Each run is a row of `orphan_photo_runs`
+  (server-only: read it with SQL), the only place where a failure shows. Written
+  2026-12-23, **not deployed or applied yet**. See
+  `docs/ADMIN_WEB_DB_CONNECTION.md` §6.8.
 - Schema source of truth: `supabase/migrations`. Migrations here do not reach
   Zyron's database (and vice versa).
 - `supabase/scripts/convert_shared_db_to_hokage_only.sql` was a one-off, already

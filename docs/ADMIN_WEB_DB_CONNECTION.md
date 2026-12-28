@@ -388,7 +388,7 @@ The client registers each of today's plan meals in the app: the plan option, «o
 |---|---|
 | `{ id, version }`, header `x-estimate-secret` | `202 { accepted: true }` at once; the estimate is written back later |
 
-- **Auth:** deployed with `--no-verify-jwt`, because the database carries no user JWT. The only way in is the shared secret, set in two places (below). A call without it gets `401`; with the secret unset, every call gets `503`.
+- **Auth:** deployed with `--no-verify-jwt`, because the database carries no user JWT. The only way in is the shared secret, set in two places (below); `delete-orphan-photos` (§6.8) uses the same one, from the same two places. A call without it gets `401`; with the secret unset, every call gets `503`.
 - **Flow:** the function reads the row, takes the client's quota (`take_ai_quota_for`, the same 30/hour and 100/day allowance as `ai-complete`), calls the model with the option's foods or the typed text plus the photo when there is one, and writes back through `finish_meal_estimate` only while the row is still the version it was sent for. A quota wait (`defer_meal_estimate`) looks again in 15 minutes and isn't an attempt. A failure (`fail_meal_estimate`) is refunded and retried, and its reason goes to `meal_estimate_errors` (`log_meal_estimate_error`, migration `20261106120000_meal_estimate_errors.sql`): server-only, kept 30 days, read with SQL (Checks below).
 - **Retries:** each send moves the row's next try one 3-minute lease ahead and counts an attempt. Failures back off 1, 5, 15, then 60 minutes; after 5 attempts the row is `failed`, which the app and the panel show as «Sin estimar». The `meal-estimates-resend` job (every 2 minutes) re-sends lost calls, and `meal-estimates-daily-retry` (11:00 UTC) gives each failure from the last 7 days one more try. A client can also retry from the app.
 - **Test switch:** with the optional function secret `ESTIMATE_FAIL_USER_ID` set to a client's uuid, that client's estimates fail as a provider failure would, without calling the model. Remove it after testing.
@@ -525,6 +525,46 @@ Known limits: the web build and old app builds cannot sell anything (clients the
 - **Not in it:** a purchase the client abandons or whose payment is refused in the store's own sheet (nobody tells the server), and what the stores pay out (RevenueCat's and the stores' reports).
 - **Wording** is the panel's (`src/lib/payment-log.ts`, tested). It shows a kind it does not know as «Movimiento», so a migration with a new kind can go first; the panel's own list of kinds must then follow, or the filters miss it.
 
+### 6.8 Photos of deleted accounts (`delete-orphan-photos`)
+
+A client who deletes their account in the app takes their photos with it (§6.9). An account deleted by hand, in the Supabase dashboard (Authentication → Users), loses its rows by cascade, but not its files, and the privacy page promises that the meal photos go too, all within 30 days of the client's request. So once a day the **database** looks for photos in `meal-photos` whose account no longer exists and has this function remove them. It does not matter who deleted the account or from where, as long as it is gone (a soft delete, `deleteUser(id, true)`, keeps it). The photos follow about a day later at most; when the client asks somebody to do it, deleting the account in time still depends on a person.
+
+**Not live yet** (written 2026-12-23): the function is not deployed and `supabase/migrations/20261223180000_delete_orphan_photos.sql` is not applied.
+
+| Body | Returns |
+|---|---|
+| `{ run }`, header `x-database-secret` | `202 { accepted: true }` at once; the result goes to `orphan_photo_runs` |
+
+- **Flow:** the `pg_cron` job `delete-orphan-photos` (08:30 UTC) runs `delete_orphan_meal_photos()`. With nothing to delete it does nothing. Otherwise it notes a run and calls the function through `pg_net`; the function reads the list (`orphan_meal_photos()`), removes the files through the Storage API, 100 at a time, asks for the list again until it is empty, and closes the run (`finish_orphan_photo_run()`). Whatever fails is tried again the next day.
+- **Which photos:** only those in the folder (`<account id>/…`) of an account that is no longer in `auth.users`. A photo no meal shows is still its client's and stays while the account does. One that a meal still shows is never deleted, whatever the accounts say: a deleted account's meals go with it. Never keep anything else in this bucket in a folder named with another uuid (a plan's, a meal's): it would be deleted as a leftover. If no account can be seen at all, that is a fault, and nothing is deleted.
+- **Auth:** deployed with `--no-verify-jwt`, like `estimate-meal`, and with the same secret (`ESTIMATE_MEAL_SECRET`, and `estimate_meal_secret` in Vault); its URL comes from `estimate_meal_url`. So there is nothing new to set once §6.6 is. A request names no photo and no account: whoever had the secret could only start a cleanup that was due anyway.
+- **Nobody is told when it fails.** The day after deleting the account of a client who had photos, look at the last row of `orphan_photo_runs`: it must be from that morning, with `left_over` 0 and no error.
+- **There is no undo.** Storage keeps no copy, and database backups do not contain files. Before anything that takes accounts out and puts them back (a restore, a move to another project), stop the job with `select cron.unschedule('delete-orphan-photos');`; applying the migration again starts it. A photo's link can go on answering from a cache for about an hour.
+- **Leave object versions off** in this bucket (they are). With them on, Storage would keep every deleted photo as an old version, and each run would end with «N photos are still there».
+
+Setup, in this order:
+
+```bash
+# 1. Deploy: a push to main runs .github/workflows/deploy-functions.yml.
+# 2. Apply the migration, but not shortly before 08:30 UTC: it starts the daily job, whose first run deletes every orphan there is by then, for good.
+supabase db query --remote=rzgwkwxskrovxnnymxqo --yes -f supabase/migrations/20261223180000_delete_orphan_photos.sql
+# 3. Check it right away (expects «SMOKE OK: photos of deleted accounts; nothing was saved»).
+#    Anything else: stop the job at once with  select cron.unschedule('delete-orphan-photos');
+supabase db query --remote=rzgwkwxskrovxnnymxqo --yes -f supabase/scripts/smoke_delete_orphan_photos.sql
+# 4. Look at what the first run will delete (the first check below).
+```
+
+Checks:
+
+```sql
+select * from public.orphan_meal_photos();                                 -- the photos the next run will delete
+select * from public.orphan_photo_runs order by id desc limit 5;           -- left_over = 0 and no error: all gone; no finished_at: the function never answered
+select id, status_code, content from net._http_response order by id desc limit 5;  -- the calls' answers, kept for 6 hours
+select public.delete_orphan_meal_photos();                                 -- run it now instead of waiting for the job
+```
+
+Tests: `npm test` covers the function's logic (`src/utils/orphan-photos.test.ts`); the smoke script covers the SQL: which photos, what is sent, what is noted, who may call it.
+
 ### 6.9 Clients deleting their own account (`delete-account`)
 
 «Eliminar mi cuenta», the last row of the app's Configuración. Apple and Google require it of any app with sign-up; the link they ask for is the privacy page's `#eliminar-cuenta`.
@@ -599,6 +639,8 @@ Source of truth: **`supabase/migrations/20260707120000_coaching_platform.sql`** 
 **Membership table** — `public.memberships`: `client_id`, `coach_id`, `plan_name`, `status` (`active`/`expired`/`paused`/`cancelled`), `price`, `currency`, `started_at`, `expires_at`, `notes`.
 
 **Premium** (§6.7) — `public.premium_settings` (the switch: `enforced`, default false), `public.subscriptions` (one row per user: `product_id`, `store`, `environment`, `status` active/cancelled/billing_issue/expired, `is_premium`, `will_renew`, `access_until`, `last_synced_at`; written only by the Edge Functions, read by its owner and the coach), `public.revenuecat_events` (every webhook delivery once; server-only), `public.subscription_sync_slots` (the `sync-subscription` cooldown, one row per user; server-only) `public.content_requests` («Solicitar programa» / «Solicitar Plan de nutrición»: `kind` program/nutrition_plan, `status` pending/fulfilled/dismissed, `note`; made through `request_content()` and closed when the content is assigned) and `public.premium_log` (the payments history: `at`, `client_id` with no foreign key, `client_name`, `kind`, `data`, `event_id`; written by triggers, read by the coach).
+
+**Photos of deleted accounts** (§6.8) — `public.orphan_photo_runs`: one row for each day that had photos to delete (`found`, `left_over`, `error`, `started_at`, `finished_at`); server-only.
 
 **Exercise catalog** — `public.exercises`: `id`, `name` (case-insensitively unique), `video_url`, `body_part_id` (→ `bodyparts.id`), `created_at`, `updated_at`. Coach-writable only (`is_coach()`), readable by everyone. `routine_exercises.exercise_id` (→ `exercises.id`, `not null`, `on delete restrict`) replaced the old per-row `name`/`video_url` text columns — those are gone after the cleanup migration ran.
 

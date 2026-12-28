@@ -21,6 +21,7 @@ const ASKS_AS: Record<string, Who[]> = {
   "ai-complete": ["caller", "server"],
   "create-client": ["caller", "server"],
   "delete-account": ["anybody", "caller", "server"],
+  "delete-orphan-photos": ["server"],
   "estimate-meal": ["server"],
   "generate-nutrition-plan": ["caller"],
   "generate-program": ["caller"],
@@ -66,6 +67,7 @@ const ANSWERS: Record<string, unknown> = {
   "/rest/v1/rpc/take_subscription_sync": true,
   "/rest/v1/rpc/apply_subscription_snapshot": "applied",
   "/rest/v1/rpc/record_revenuecat_event": "new",
+  "/rest/v1/rpc/orphan_meal_photos": [],
   "/storage/v1/object/list/meal-photos": [],
 };
 
@@ -143,6 +145,7 @@ async function call(name: string): Promise<Response> {
       headers: {
         Authorization: `Bearer ${TOKEN}`,
         "x-estimate-secret": "the database's",
+        "x-database-secret": "the database's",
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -150,6 +153,7 @@ async function call(name: string): Promise<Response> {
         ...{ user_id: SOMEONE, client_id: SOMEONE, prompt: "p", password: "clave" },
         ...{ system: "s", user: "u" },
         ...{ id: SOMEONE, version: 1 },
+        ...{ run: 1 },
         ...{ event: { id: "e", type: "TEST" } },
       }),
     }),
