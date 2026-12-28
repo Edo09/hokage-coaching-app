@@ -148,9 +148,8 @@ What this means when working here:
   account are never touched, used by a meal or not. Never keep anything else
   there in a folder named with another uuid: it would be deleted as a leftover.
   It shares `estimate-meal`'s secret. Each run is a row of `orphan_photo_runs`
-  (server-only: read it with SQL), the only place where a failure shows. Written
-  2026-12-23, **not deployed or applied yet**. See
-  `docs/ADMIN_WEB_DB_CONNECTION.md` §6.8.
+  (server-only: read it with SQL), the only place where a failure shows. Live
+  since 2026-12-28. See `docs/ADMIN_WEB_DB_CONNECTION.md` §6.8.
 - Schema source of truth: `supabase/migrations`. Migrations here do not reach
   Zyron's database (and vice versa).
 - `supabase/scripts/convert_shared_db_to_hokage_only.sql` was a one-off, already

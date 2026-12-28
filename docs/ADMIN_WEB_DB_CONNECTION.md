@@ -529,7 +529,7 @@ Known limits: the web build and old app builds cannot sell anything (clients the
 
 A client who deletes their account in the app takes their photos with it (§6.9). An account deleted by hand, in the Supabase dashboard (Authentication → Users), loses its rows by cascade, but not its files, and the privacy page promises that the meal photos go too, all within 30 days of the client's request. So once a day the **database** looks for photos in `meal-photos` whose account no longer exists and has this function remove them. It does not matter who deleted the account or from where, as long as it is gone (a soft delete, `deleteUser(id, true)`, keeps it). The photos follow about a day later at most; when the client asks somebody to do it, deleting the account in time still depends on a person.
 
-**Not live yet** (written 2026-12-23): the function is not deployed and `supabase/migrations/20261223180000_delete_orphan_photos.sql` is not applied.
+Live since 2026-12-28 (`supabase/migrations/20261223180000_delete_orphan_photos.sql`). The first run, started by hand, removed the 5 photos there were, of 2 deleted accounts; the other 16 stayed.
 
 | Body | Returns |
 |---|---|
