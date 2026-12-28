@@ -10,8 +10,8 @@
 // Callers are the clients, so any signed-in user may call it (not only the
 // coach), within a per-user quota: take_ai_quota() in migration
 // 20260926140000_ai_request_quota.sql, 30 requests/hour and 100/day, shared
-// with estimate-meal. Native app requests carry no Origin, so
-// ../_shared/cors.ts lets them through.
+// with estimate-meal. The app also runs on the web, so it answers any origin
+// (../_shared/cors.ts).
 //
 // A failed model call gives the request back through the service role
 // (refund_ai_quota_for() in 20261105120000_meal_registrations.sql, which also
@@ -101,4 +101,4 @@ Deno.serve(withCors(async (req) => {
     console.error('ai-complete failed:', e);
     return json({ error: 'AI request failed' }, 502);
   }
-}));
+}, { anyOrigin: true }));

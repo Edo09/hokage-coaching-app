@@ -7,8 +7,10 @@
 // Unset means no browser origin is allowed, so the panel cannot call the
 // functions until it is set.
 //
-// delete-account answers every origin instead (anyOrigin): the clients' app
-// also runs on the web, at an address that list does not hold.
+// The functions clients call (ai-complete, delete-account, sync-subscription)
+// answer every origin instead (anyOrigin): their app also runs on the web, at
+// an address that list does not hold. src/utils/function-origins.test.ts pins
+// which function answers whom.
 
 const allowedOrigins = (Deno.env.get('ALLOWED_ORIGINS') ?? '')
   .split(',')
@@ -16,7 +18,7 @@ const allowedOrigins = (Deno.env.get('ALLOWED_ORIGINS') ?? '')
   .filter(Boolean);
 
 if (allowedOrigins.length === 0) {
-  console.error('ALLOWED_ORIGINS is not set: every browser request to this function is refused.');
+  console.error('ALLOWED_ORIGINS is not set: the functions the panel calls refuse every browser request.');
 }
 
 function corsHeaders(origin: string | null, anyOrigin: boolean): Record<string, string> {

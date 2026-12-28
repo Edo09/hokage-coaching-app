@@ -6,8 +6,8 @@
 // Callers are the clients, so any signed-in user may call it; the user is the
 // one in the token, never anything in the body. A call within 10 seconds of the
 // last sync answers from what is stored. It answers { result, access }, where
-// access is get_my_access(). Native app requests carry no Origin, so
-// ../_shared/cors.ts lets them through.
+// access is get_my_access(). The app also runs on the web, so it answers any
+// origin (../_shared/cors.ts).
 //
 // Needs the secret REVENUECAT_API_KEY (the project's SECRET API key; without it
 // every call answers 503) and supabase/migrations/20261123120000_premium_access.sql.
@@ -51,4 +51,4 @@ Deno.serve(withCors(async (req) => {
     console.error('sync-subscription failed:', e);
     return json({ error: 'sync failed' }, 502);
   }
-}));
+}, { anyOrigin: true }));

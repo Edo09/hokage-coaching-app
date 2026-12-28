@@ -8,8 +8,8 @@
 //     load);
 //   - "react-native" and a few native modules can't load in Node, so each maps
 //     to a small stub;
-//   - the Edge Functions (Deno) name supabase-js by its jsr address: it is the
-//     installed package.
+//   - the Edge Functions (Deno) name their packages by jsr address: supabase-js
+//     is the installed package, and Deno's own base64 a small stub.
 // Test-only: nothing in the app imports this file.
 import { statSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -20,6 +20,7 @@ const STUBS = {
   "react-native": new URL("./test-stubs/react-native.mjs", import.meta.url).href,
   "@react-native-async-storage/async-storage": new URL("./test-stubs/async-storage.mjs", import.meta.url).href,
   "expo-file-system": new URL("./test-stubs/expo-file-system.mjs", import.meta.url).href,
+  "jsr:@std/encoding@1/base64": new URL("./test-stubs/std-base64.mjs", import.meta.url).href,
 };
 
 // Only what Node can strip: .tsx (JSX) can't run under `npm test`.
