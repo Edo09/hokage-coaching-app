@@ -22,6 +22,7 @@ import { useColors } from "@/src/theme/colors";
 import { Pressable, Text, View } from "@/src/tw";
 import { AnimatedView } from "@/src/tw/animated";
 import type { ProfileGoal } from "@/src/types/database";
+import { MAX_AGE, MIN_AGE, parseAge } from "@/src/utils/age";
 import { cn } from "@/src/utils/cn";
 
 // The last step asks for notification permission, for the local reminders on
@@ -178,8 +179,8 @@ export default function Onboarding() {
     switch (step) {
       case 0: {
         if (!form.age || !form.sex) return failStep(t("onboarding.fillAgeSex"));
-        const age = parseInt(form.age, 10);
-        if (isNaN(age) || age < 13 || age > 120) return failStep(t("onboarding.ageBetween"));
+        if (parseAge(form.age) == null)
+          return failStep(t("onboarding.ageBetween", { min: MIN_AGE, max: MAX_AGE }));
         return true;
       }
       case 1: {
@@ -683,6 +684,11 @@ export default function Onboarding() {
           <Button variant="ghost" onPress={handleBack} disabled={saving || enabling}>
             {t("common.back")}
           </Button>
+        )}
+
+        {/* Under «Siguiente», which stays in sight on small phones */}
+        {step === 0 && (
+          <Text className="pt-1 text-[12px] text-content-tertiary">{t("health.notice")}</Text>
         )}
       </View>
     </Screen>

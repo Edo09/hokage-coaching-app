@@ -1,9 +1,11 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { Platform } from "react-native";
 
 import { Card } from "@/src/components/ui";
 import { Text, View } from "@/src/tw";
 import type { Membership, MembershipStatus } from "@/src/types/database";
+import { showsRenewHint } from "@/src/utils/membership";
 
 type Props = { membership: Membership | null };
 
@@ -84,7 +86,9 @@ export function MembershipCard({ membership }: Props) {
           {expiryLine}
         </Text>
       )}
-      {warn && <Text className="text-xs text-content-tertiary">{t("coach.renewHint")}</Text>}
+      {showsRenewHint(Platform.OS, warn) && (
+        <Text className="text-xs text-content-tertiary">{t("coach.renewHint")}</Text>
+      )}
     </Card>
   );
 }

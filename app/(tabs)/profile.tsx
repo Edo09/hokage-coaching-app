@@ -15,6 +15,7 @@ import { useColors } from "@/src/theme/colors";
 import { useThemeScheme } from "@/src/theme/theme-store";
 import { Pressable, Text, TextInput, View } from "@/src/tw";
 import type { Profile } from "@/src/types/database";
+import { MAX_AGE, MIN_AGE, parseAge } from "@/src/utils/age";
 import { recommendedCalorieGoal } from "@/src/utils/calories";
 import { cn } from "@/src/utils/cn";
 
@@ -249,8 +250,7 @@ export default function ProfileScreen() {
   };
 
   const validate = (): string | null => {
-    const ageN = parseInt(age, 10);
-    if (isNaN(ageN) || ageN < 13 || ageN > 120) return t("onboarding.ageBetween");
+    if (parseAge(age) == null) return t("onboarding.ageBetween", { min: MIN_AGE, max: MAX_AGE });
     if (!sex) return t("onboarding.fillAgeSex");
     const h = parseFloat(heightCm);
     if (isNaN(h) || h < 50 || h > 300) return t("onboarding.heightBetween");

@@ -34,12 +34,20 @@ Change the answer here and in the console when the code it comes from changes.
 | Form | Answer | Where it comes from |
 | --- | --- | --- |
 | Ads, advertising ID | No | No ads SDK, no `AD_ID` permission |
-| Target audience | 18 and over | The privacy policy |
-| Health apps | Actividad y ejercicio; Nutrición y control de peso | Program and nutrition tabs |
+| Target audience | 18 and over | The privacy policy, `MIN_AGE` in `src/utils/age.ts` |
+| Health apps | Actividad y ejercicio; Nutrición y control de peso | Program and nutrition tabs. The notice is `health.notice`: first step of the onboarding and Configuración |
 | Financial features, government, news | No | |
 | Content rating | Everything no, except digital purchases | No chat and no public profiles; a client's data is read only by the coach (RLS) |
 | Sign-in details | An account with a program, a plan and an active membership | Credentials go only in the console |
 | Account deletion | Yes, `privacidad.html#eliminar-cuenta` | `delete-account`, Configuración |
+
+### What the app does because of the stores' rules
+
+- The phones' apps never say how to pay the coach: «Contacta a tu coach para
+  renovar» shows only on the web (`showsRenewHint`). Neither store lets an app
+  that sells subscriptions send people to pay elsewhere.
+- `SYSTEM_ALERT_WINDOW`, which Expo's template adds and the app does not use, is
+  blocked in `app.json`.
 
 ### Data safety
 

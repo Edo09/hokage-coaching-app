@@ -178,6 +178,34 @@ function RestAlertCard() {
   );
 }
 
+// What a client should know: where their data goes, and that the app doesn't
+// take a doctor's place. The onboarding shows the notice too, but only once.
+function LegalCard() {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Card className="py-0">
+      <SettingsRow
+        icon="shield-checkmark-outline"
+        label={t("settings.privacyPolicy")}
+        value=""
+        onPress={() => void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
+      />
+      <SettingsRow
+        icon="medkit-outline"
+        label={t("health.title")}
+        value=""
+        onPress={() => setOpen((v) => !v)}
+        last={!open}
+      />
+      <Reveal open={open}>
+        <Text className="pb-3.5 text-[13px] text-content-secondary">{t("health.notice")}</Text>
+      </Reveal>
+    </Card>
+  );
+}
+
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation();
   const scheme = useThemeScheme();
@@ -214,15 +242,7 @@ export default function SettingsScreen() {
 
       <ChangePasswordCard />
 
-      <Card className="py-0">
-        <SettingsRow
-          icon="shield-checkmark-outline"
-          label={t("settings.privacyPolicy")}
-          value=""
-          onPress={() => void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
-          last
-        />
-      </Card>
+      <LegalCard />
 
       {/* Coach + membership (moved from Profile — read-only, coach manages on web) */}
       <CoachSection />

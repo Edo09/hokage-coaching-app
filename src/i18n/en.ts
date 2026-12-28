@@ -118,7 +118,7 @@ export default {
     requiredFields: "Required fields",
     fillAgeSex: "Please fill in your age and sex",
     invalidAge: "Invalid age",
-    ageBetween: "Enter an age between 13 and 120",
+    ageBetween: "This app is for people aged {{min}} or over. Enter an age between {{min}} and {{max}}.",
     fillHeightWeight: "Please fill in height and weight",
     invalidHeight: "Invalid height",
     heightBetween: "Enter a height between 50 and 300 cm",
@@ -234,6 +234,13 @@ export default {
     noActivityToday: "No activity logged today",
     startRoutine: "Start a routine →",
     minutes: "Minutes",
+  },
+
+  // First step of the onboarding and Settings. The store listing says the same
+  health: {
+    title: "Health notice",
+    notice:
+      "This app is not a medical device and does not diagnose, treat, cure or prevent any illness or medical condition. Talk to a health professional before you start an exercise program or change what you eat, especially if you have an injury or an illness, take medication or are pregnant.",
   },
 
   // Settings

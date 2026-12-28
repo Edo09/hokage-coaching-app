@@ -142,6 +142,11 @@ What this means when working here:
   account is refused. A new table with clients' data must cascade too, and a new
   bucket with clients' files needs its own step there. See
   `docs/ADMIN_WEB_DB_CONNECTION.md` §6.9.
+- Google Play: the listing's texts and images, and the answer to each form of the
+  console with the code it comes from, are in `docs/google-play/`. Change them
+  when the app starts to collect other data, asks for another permission or adds
+  an SDK. The app is for adults (`MIN_AGE`), and on phones it never says how to
+  pay the coach (`showsRenewHint`): neither store allows it.
 - Leftover meal photos: a daily `pg_cron` job has the Edge Function
   `delete-orphan-photos` remove from `meal-photos`, for good, two kinds. Those of
   accounts no longer in `auth.users` (one deleted by hand in the Supabase

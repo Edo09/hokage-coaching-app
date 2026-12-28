@@ -118,7 +118,7 @@ export default {
     requiredFields: "Campos requeridos",
     fillAgeSex: "Por favor completa tu edad y sexo",
     invalidAge: "Edad inválida",
-    ageBetween: "Ingresa una edad entre 13 y 120",
+    ageBetween: "La app es para personas de {{min}} años o más. Ingresa una edad entre {{min}} y {{max}}.",
     fillHeightWeight: "Por favor completa altura y peso",
     invalidHeight: "Altura inválida",
     heightBetween: "Ingresa una altura entre 50 y 300 cm",
@@ -234,6 +234,13 @@ export default {
     noActivityToday: "Sin actividad registrada hoy",
     startRoutine: "Iniciar una rutina →",
     minutes: "Minutos",
+  },
+
+  // Primer paso del onboarding y Configuración. Dice lo mismo que la ficha de la tienda
+  health: {
+    title: "Aviso de salud",
+    notice:
+      "Esta app no es un dispositivo médico y no diagnostica, trata, cura ni previene ninguna enfermedad o condición médica. Consulta a un profesional de la salud antes de empezar un programa de ejercicio o cambiar tu alimentación, sobre todo si tienes una lesión o una enfermedad, tomas medicamentos o estás embarazada.",
   },
 
   // Settings
