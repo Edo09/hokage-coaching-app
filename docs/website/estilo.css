@@ -1,0 +1,157 @@
+/* hokagecoaching.com.do. Colours, typefaces and the ten-degree lean are the app's (src/global.css). */
+
+@font-face { font-family: Anton; src: url(fonts/anton.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Inter; src: url(fonts/inter-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Inter; src: url(fonts/inter-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Edo Marca"; src: url(fonts/edo-marca.woff2) format("woff2"); font-display: swap; }
+
+:root {
+  --noche: #0f172a;
+  --pizarra: #1e293b;
+  --linea: #334155;
+  --texto: #cbd5e1;
+  --papel: #f8fafc;
+  --rojo: #dc2626;
+  --rojo-vivo: #ef4444;
+  --granate: #991b1b;
+  --margen: 24px;
+  --cabecera: 72px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 24px; background: var(--noche); }
+body { font: 400 1.0625rem/1.6 Inter, system-ui, sans-serif; color: var(--texto); overflow-wrap: break-word; }
+img, svg { display: block; max-width: 100%; height: auto; }
+a { color: inherit; text-underline-offset: 0.2em; }
+ul { list-style: none; padding: 0; }
+h1, h2, h3 { font-family: Anton, Impact, sans-serif; font-weight: 400; text-transform: uppercase; color: var(--papel); text-wrap: balance; }
+h2 { font-size: clamp(2.25rem, 1.6rem + 2.8vw, 3.5rem); line-height: 1.2; }
+h3 { font-size: 1.625rem; line-height: 1.2; }
+:focus-visible { outline: 3px solid var(--papel); outline-offset: 4px; }
+
+.saltar { position: absolute; left: 12px; top: -80px; z-index: 3; padding: 12px 16px; background: var(--papel); color: var(--noche); }
+.saltar:focus { top: 12px; }
+
+/* Header */
+.cabecera { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: var(--cabecera); max-width: calc(1180px + 2 * var(--margen)); margin-inline: auto; padding-inline: var(--margen); }
+.marca { display: flex; align-items: center; gap: 10px; min-height: 48px; color: var(--rojo-vivo); font: clamp(1rem, 4.9vw, 1.375rem)/1 "Edo Marca", Anton, sans-serif; text-decoration: none; }
+.marca img { width: 40px; border: 1px solid var(--linea); border-radius: 12px; }
+.cabecera nav { display: flex; gap: 28px; }
+.cabecera nav a { padding-block: 12px; color: var(--papel); font-weight: 600; font-size: 1rem; text-decoration: none; }
+.cabecera nav a:hover { text-decoration: underline; }
+
+/* Poster: the text on navy, the day's muscles on a leaning red panel */
+.portada { display: grid; grid-template-columns: var(--margen) minmax(0, 1fr) var(--margen); }
+.presentacion { grid-column: 2; padding-block: 40px 56px; }
+h1 { max-width: 6.7em; font-size: clamp(2.6rem, 14vw, 5.25rem); line-height: 1.18; }
+.presentacion p { max-width: 34em; margin-top: 20px; font-size: 1.1875rem; }
+.presentacion .accion { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-top: 32px; font-size: 1.0625rem; }
+.boton { display: inline-block; padding: 14px 32px; background: var(--rojo); color: #fff; font-weight: 600; text-decoration: none; transform: skewX(-10deg); }
+.boton span { display: inline-block; transform: skewX(10deg); }
+.boton:hover { background: #b91c1c; }
+
+.portada::before, .portada::after { content: ""; grid-area: 2 / 1 / 3 / -1; }
+.portada::before { background: var(--granate); clip-path: polygon(0 34px, 100% 0, 100% 60px, 0 94px); }
+.portada::after { background: var(--rojo); clip-path: polygon(0 58px, 100% 24px, 100% 100%, 0 100%); }
+.cartel { grid-area: 2 / 2; position: relative; z-index: 1; padding-block: 96px 48px; color: #fff; }
+
+.figuras { display: flex; justify-content: center; gap: 8%; }
+.figuras svg { width: auto; height: 340px; }
+.figuras path { fill: var(--granate); }
+.figuras .cuerpo { fill: #7f1d1d; }
+
+fieldset { min-width: 0; margin-top: 24px; padding: 0; border: 0; }
+legend { padding: 0; }
+.dias { display: flex; margin-top: 12px; padding: 4px; background: var(--granate); transform: skewX(-10deg); }
+.dias input { position: absolute; opacity: 0; pointer-events: none; }
+.dias label { flex: 1; display: grid; place-items: center; min-height: 44px; color: #fff; font-weight: 600; cursor: pointer; }
+.dias label span { transform: skewX(10deg); }
+.dias input:checked + label { background: var(--papel); color: var(--noche); }
+.dias input:focus-visible + label { outline: 3px solid var(--papel); outline-offset: 4px; }
+
+/* The four lists share one cell, so that choosing a day does not move the page */
+.ejercicios { display: grid; margin-top: 20px; }
+.lista { grid-area: 1 / 1; visibility: hidden; }
+.lista p { font-weight: 600; }
+.lista li { display: flex; justify-content: space-between; gap: 16px; padding-block: 6px; border-top: 1px solid rgb(255 255 255 / 0.3); }
+.lista p { padding-bottom: 8px; }
+.lista span { flex: none; }
+
+.cartel:has(#empuje:checked) .de-empuje,
+.cartel:has(#pierna:checked) .de-pierna,
+.cartel:has(#tiron:checked) .de-tiron,
+.cartel:has(#gluteo:checked) .de-gluteo { visibility: visible; }
+
+.cartel:has(#empuje:checked) :is(.pecho, .hombro, .triceps),
+.cartel:has(#pierna:checked) :is(.cuadriceps, .femoral, .aductor, .gluteo, .pantorrilla, .abdomen),
+.cartel:has(#tiron:checked) :is(.espalda, .trapecio, .lumbar, .hombro.de-espalda, .biceps, .antebrazo),
+.cartel:has(#gluteo:checked) :is(.gluteo, .femoral, .cuadriceps, .abdomen) { fill: #fff; }
+
+@supports not selector(:has(a)) {
+  .cartel fieldset { display: none; }
+  .de-empuje { visibility: visible; }
+  .figuras :is(.pecho, .hombro, .triceps) { fill: #fff; }
+}
+
+/* What the app does */
+.app { max-width: calc(1180px + 2 * var(--margen)); margin-inline: auto; padding: 80px var(--margen); }
+.pantallas { display: grid; gap: 64px; margin-top: 40px; }
+.pantallas p { max-width: 34em; margin-top: 12px; }
+.pantallas img { width: 100%; max-width: 340px; margin-top: 28px; border: 1px solid var(--linea); border-radius: 28px; }
+.ademas { display: grid; gap: 24px 48px; margin-top: 72px; }
+.ademas li { max-width: 34em; }
+.ademas strong { display: block; color: var(--papel); font-weight: 600; }
+
+/* Health */
+.salud { background: var(--pizarra); }
+.columnas { display: grid; gap: 20px 48px; max-width: calc(1180px + 2 * var(--margen)); margin-inline: auto; padding: 72px var(--margen); }
+.columnas p { max-width: 38em; }
+
+.aviso { grid-template-columns: minmax(0, 1fr); }
+
+/* Contact */
+.contacto { padding-block: 88px; }
+.correo { display: inline-block; margin-top: 12px; padding-block: 8px; color: var(--papel); font-weight: 600; font-size: clamp(0.95rem, 4.9vw, 2.25rem); line-height: 1.3; text-decoration-color: var(--rojo-vivo); text-decoration-thickness: 3px; }
+.contacto address { margin-top: 24px; font-style: normal; }
+
+.pie { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px 32px; max-width: calc(1180px + 2 * var(--margen)); margin-inline: auto; padding: 24px var(--margen) 40px; font-size: 1rem; }
+.pie nav { display: flex; flex-wrap: wrap; gap: 4px 28px; }
+.pie a { padding-block: 4px; }
+
+@media (max-width: 679px) {
+  .cabecera nav a:not(:last-child) { display: none; }
+}
+
+@media (min-width: 720px) {
+  .ademas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Tablet: the figures beside their list, each text beside its capture */
+@media (min-width: 760px) and (max-width: 959px) {
+  .cartel { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 48px; }
+  .figuras { grid-row: span 2; gap: 24px; }
+  .pantallas article { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto 1fr; column-gap: 48px; }
+  .pantallas img { grid-area: 1 / 2 / 3 / 3; margin-top: 0; }
+}
+
+@media (min-width: 960px) {
+  .portada { grid-template-columns: minmax(var(--margen), 1fr) minmax(0, 540px) minmax(0, 640px) minmax(var(--margen), 1fr); margin-top: calc(-1 * var(--cabecera)); }
+  .presentacion { padding-block: calc(var(--cabecera) + 60px) 56px; }
+  h1 { font-size: clamp(4rem, 7vw, 5.25rem); }
+  .portada::before, .portada::after { grid-area: 1 / 3 / 2 / -1; }
+  .portada::before { clip-path: polygon(130px 0, 164px 0, 34px 100%, 0 100%); }
+  .portada::after { clip-path: polygon(186px 0, 100% 0, 100% 100%, 56px 100%); }
+  .cartel { grid-area: 1 / 3; max-width: none; padding: calc(var(--cabecera) + 16px) 0 40px 132px; }
+  .figuras { padding-left: 40px; }
+  .pantallas { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 48px; }
+  .pantallas article { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
+  .app { padding-block: 104px 88px; }
+  .columnas:not(.aviso) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .contacto div { grid-column: span 2; }
+  .correo { font-size: min(3.4vw, 2.25rem); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  .figuras path { transition: fill 0.2s; }
+}
