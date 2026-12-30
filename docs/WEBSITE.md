@@ -31,6 +31,13 @@ To look at it first, any static server works: `npx serve docs/website`.
   `no-transform`, as `/` does. A new page needs that rule too (`404.html` has no
   path of its own, so it gets the counter; `_headers` blocks it). The price
   of `no-transform` is that the page travels uncompressed: 47 KB instead of 19.
+- `google-site-verification` in the head of `index.html`: with it the site is
+  verified in Google Search Console since 2026-12-30, with the Google login that
+  will own the company's Play Console (so Google Play approves it by itself). It
+  must stay in every upload: without it the site stops being verified, and Google
+  Play may ask for that before it publishes the app.
+  Google also offers a file (`google….html`), but Pages redirects every `.html`
+  address, and its help is not clear about whether it follows that.
 - The marks `<!--email_off-->` keep Cloudflare from hiding the address behind a
   script.
 
