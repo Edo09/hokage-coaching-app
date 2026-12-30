@@ -29,13 +29,14 @@ To look at it first, any static server works: `npx serve docs/website`.
   image or an inline `style` needs a change there, or it will not work.
 - Cloudflare adds its visit counter to a page unless its `Cache-Control` says
   `no-transform`, as `/` does. A new page needs that rule too (`404.html` has no
-  path of its own, so it gets the counter; `_headers` blocks it).
+  path of its own, so it gets the counter; `_headers` blocks it). The price
+  of `no-transform` is that the page travels uncompressed: 47 KB instead of 19.
 - The marks `<!--email_off-->` keep Cloudflare from hiding the address behind a
   script.
 
 ## Still missing
 
 The company's legal name, address and phone, once the coach confirms them: there
-is a marked place in the contact section of `index.html`. Google compares them
-with the D-U-N-S record, so copy them exactly. Prices and the subscription are
-not mentioned.
+is a marked place in the contact section of `index.html`. Use the ones of the
+D-U-N-S record, which Google also compares with the account's. Prices and the
+subscription are not mentioned.
