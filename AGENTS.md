@@ -142,6 +142,9 @@ What this means when working here:
   account is refused. A new table with clients' data must cascade too, and a new
   bucket with clients' files needs its own step there. See
   `docs/ADMIN_WEB_DB_CONNECTION.md` §6.9.
+- Company website: `docs/website/` is https://hokagecoaching.com.do, one static page on
+  Cloudflare Pages. A push does not publish it: how to, and what is still missing, in
+  `docs/WEBSITE.md`.
 - Google Play: the listing's texts and images, and the answer to each form of the
   console with the code it comes from, are in `docs/google-play/`. Change them
   when the app starts to collect other data, asks for another permission or adds

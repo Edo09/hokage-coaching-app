@@ -24,7 +24,8 @@ only while `premium_settings.enforced` is on, so publish with it on.
 
 - Package `com.edo09.hokagecoaching` (permanent once uploaded), default language
   Español (Latinoamérica), app, free, category Salud y bienestar.
-- Website: https://hokage-coaching.vercel.app
+- Website: https://hokagecoaching.com.do (`docs/WEBSITE.md`)
+- Contact email: contacto@hokagecoaching.com.do
 - Privacy policy: https://hokage-web-panel.vercel.app/privacidad.html
 
 ## Forms («Contenido de la app»)
